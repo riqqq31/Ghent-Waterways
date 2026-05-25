@@ -1,0 +1,3997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Waterway Network & Urban Water Infrastructure of Ghent, Belgium</title>
+  <meta name="description" content="Interactive WebGIS map displaying the waterway network and urban water infrastructure of Ghent, Belgium. Built with Leaflet.js using OpenStreetMap data.">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Fullscreen plugin CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/3.0.2/Control.FullScreen.min.css" />
+  <!-- MarkerCluster CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css" />
+
+  <style>
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
+      background: #0f1923;
+      color: #e0e6ed;
+      transition: background 0.3s ease;
+    }
+
+    /* ===== MAP ===== */
+    #map {
+      width: 100%;
+      height: calc(100vh - 48px);
+      position: absolute;
+      top: 48px;
+      left: 0;
+      right: 280px;
+      bottom: 0;
+      z-index: 1;
+      transition: right 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    body.sidebar-collapsed #map {
+      right: 0 !important;
+    }
+
+    /* ===== GLASS PANEL BASE ===== */
+    .glass-panel {
+      background: linear-gradient(135deg, rgba(15, 25, 35, 0.92), rgba(25, 42, 62, 0.88));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(77, 166, 255, 0.15);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3), 0 0 0 1px rgba(77,166,255,0.05);
+      font-size: 12px;
+      color: #c8d6e5;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .glass-panel:hover {
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35), 0 0 20px rgba(77,166,255,0.06);
+    }
+
+    /* ===== ZONE A: TOP BAR & SEARCH ===== */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 48px;
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: linear-gradient(135deg, rgba(15, 25, 35, 0.95), rgba(25, 42, 62, 0.92));
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(77, 166, 255, 0.18);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+    .top-bar .tb-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+    }
+    .top-bar .tb-brand .accent {
+      color: #4da6ff;
+    }
+    .top-bar .tb-brand-text .accent {
+      color: #4da6ff;
+    }
+    @media (max-width: 1400px) {
+      .top-bar .tb-brand-text {
+        font-size: 0;
+      }
+      .top-bar .tb-brand-text::after {
+        content: "Ghent Waterways";
+        font-size: 14px;
+        font-weight: 700;
+      }
+    }
+    @media (max-width: 768px) {
+      .top-bar .tb-brand-text::after {
+        content: "Ghent";
+        font-size: 14px;
+        font-weight: 700;
+      }
+    }
+    .top-bar .tb-brand .badge {
+      padding: 2px 6px;
+      background: rgba(77, 166, 255, 0.12);
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 600;
+      color: #4da6ff;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .top-bar .tb-search {
+      flex: 1;
+      max-width: 420px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+    .top-bar .search-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Sleek search button replacing static icon */
+    .top-bar .search-icon-btn {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 36px;
+      height: 100%;
+      background: transparent;
+      border: none;
+      color: rgba(160, 180, 200, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.25s ease, transform 0.25s ease;
+      z-index: 6;
+      border-radius: 8px 0 0 8px;
+      padding: 0;
+    }
+    .top-bar .search-icon-btn:hover {
+      color: #4da6ff;
+      background: rgba(77, 166, 255, 0.05);
+    }
+    .top-bar .search-icon {
+      width: 15px;
+      height: 15px;
+      transition: stroke-width 0.2s;
+    }
+    .top-bar .search-icon-btn:hover .search-icon {
+      stroke-width: 3;
+    }
+    .top-bar input {
+      width: 100%;
+      padding: 8px 100px 8px 36px;
+      border: 1px solid rgba(77, 166, 255, 0.2);
+      background: rgba(15, 25, 35, 0.85);
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-family: 'Inter', sans-serif;
+      color: #e0e6ed;
+      outline: none;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .top-bar input::placeholder {
+      color: rgba(160, 180, 200, 0.45);
+    }
+    .top-bar input:focus {
+      border-color: rgba(77, 166, 255, 0.5);
+      box-shadow: 0 0 15px rgba(77, 166, 255, 0.15), 0 0 0 3px rgba(77, 166, 255, 0.1);
+      background: rgba(15, 25, 35, 0.92);
+    }
+    /* Elegant floating clear button inside input */
+    .top-bar .clear-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(160, 180, 200, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 9px;
+      line-height: 1;
+      padding: 0;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 6;
+      box-shadow: none;
+    }
+    .top-bar .clear-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .top-bar .clear-btn:hover {
+      background: rgba(255, 80, 80, 0.18);
+      color: #ff6b6b;
+      border-color: rgba(255, 80, 80, 0.35);
+      transform: translateY(-50%) scale(1.1);
+    }
+    /* High-tech glowing stroke animation for search highlights */
+    #map.basemap-dark .search-highlight-path {
+      filter: drop-shadow(0 0 3px rgba(0, 240, 255, 0.8)) drop-shadow(0 0 6px rgba(0, 240, 255, 0.4));
+      stroke-dasharray: 10 10;
+      animation: searchPathAnim 1.5s linear infinite;
+    }
+    #map.basemap-light .search-highlight-path {
+      filter: drop-shadow(0 0 3px rgba(255, 85, 0, 0.8)) drop-shadow(0 0 6px rgba(255, 85, 0, 0.4));
+      stroke-dasharray: 10 10;
+      animation: searchPathAnim 1.5s linear infinite;
+    }
+    @keyframes searchPathAnim {
+      from { stroke-dashoffset: 20; }
+      to { stroke-dashoffset: 0; }
+    }
+    .top-bar .autocomplete-dropdown {
+      position: absolute;
+      top: 38px;
+      left: 0;
+      width: 100%;
+      max-height: 260px;
+      overflow-y: auto;
+      background: rgba(15, 25, 35, 0.98);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      border-radius: 8px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      z-index: 1002;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .top-bar .autocomplete-dropdown.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .top-bar .autocomplete-dropdown::-webkit-scrollbar { width: 4px; }
+    .top-bar .autocomplete-dropdown::-webkit-scrollbar-track { background: transparent; }
+    .top-bar .autocomplete-dropdown::-webkit-scrollbar-thumb { background: rgba(77, 166, 255, 0.2); border-radius: 4px; }
+
+    .autocomplete-item {
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: #c8d6e5;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(77, 166, 255, 0.06);
+      transition: background 0.2s, transform 0.2s, color 0.2s;
+    }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover, .autocomplete-item.active {
+      background: rgba(77, 166, 255, 0.12);
+      color: #fff;
+      transform: translateX(4px);
+    }
+    .autocomplete-item .ac-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+    .autocomplete-item:hover .ac-icon, .autocomplete-item.active .ac-icon {
+      transform: scale(1.1);
+    }
+    .autocomplete-item .ac-icon.canal { background: rgba(31, 119, 180, 0.2); border: 1px solid rgba(31, 119, 180, 0.3); }
+    .autocomplete-item .ac-icon.river { background: rgba(13, 71, 161, 0.25); border: 1px solid rgba(13, 71, 161, 0.35); }
+    .autocomplete-item .ac-icon.stream { background: rgba(77, 166, 255, 0.15); border: 1px solid rgba(77, 166, 255, 0.25); }
+    .autocomplete-item .ac-name {
+      font-weight: 600;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .autocomplete-item .ac-name mark {
+      background: rgba(77, 166, 255, 0.25);
+      color: #4da6ff;
+      padding: 1px 3px;
+      border-radius: 3px;
+    }
+    .autocomplete-item .ac-type {
+      font-size: 10px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: rgba(160, 180, 200, 0.5);
+      flex-shrink: 0;
+    }
+    .autocomplete-count {
+      padding: 8px 14px;
+      font-size: 10px;
+      color: rgba(160, 180, 200, 0.4);
+      text-align: center;
+      border-top: 1px solid rgba(77, 166, 255, 0.08);
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+
+    .top-bar .search-results-badge {
+      position: absolute;
+      right: 34px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: none;
+      padding: 2.5px 6px;
+      background: rgba(77, 166, 255, 0.12);
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      border-radius: 5px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #4da6ff;
+      white-space: nowrap;
+      pointer-events: none;
+      animation: fadeSlideIn 0.25s ease;
+      z-index: 5;
+    }
+    .top-bar .search-results-badge.visible {
+      display: inline-block;
+    }
+
+    /* ===== ZONE B: RIGHT SIDEBAR ===== */
+    .right-sidebar {
+      position: fixed;
+      top: 48px;
+      right: 0;
+      width: 280px;
+      bottom: 0;
+      z-index: 1000;
+      background: linear-gradient(180deg, rgba(15, 25, 35, 0.95), rgba(10, 18, 28, 0.97));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-left: 1px solid rgba(77, 166, 255, 0.15);
+      box-shadow: -4px 0 24px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .right-sidebar.collapsed {
+      transform: translateX(280px);
+    }
+    .right-sidebar .rs-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(77, 166, 255, 0.2) transparent;
+    }
+    .right-sidebar .rs-scroll::-webkit-scrollbar { width: 4px; }
+    .right-sidebar .rs-scroll::-webkit-scrollbar-track { background: transparent; }
+    .right-sidebar .rs-scroll::-webkit-scrollbar-thumb { background: rgba(77, 166, 255, 0.18); border-radius: 4px; }
+
+    .right-sidebar .rs-section {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(77, 166, 255, 0.1);
+    }
+    .right-sidebar .rs-section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    .right-sidebar .rs-section-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: rgba(160, 180, 200, 0.6);
+      margin-bottom: 12px;
+    }
+    .right-sidebar label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 13px;
+      cursor: pointer;
+      color: #c8d6e5;
+      transition: color 0.2s;
+      font-weight: 500;
+    }
+    .right-sidebar label:hover { color: #fff; }
+
+    /* Custom checkbox in sidebar */
+    .right-sidebar input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(77, 166, 255, 0.35);
+      border-radius: 5px;
+      background: rgba(15, 25, 35, 0.6);
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .right-sidebar input[type="checkbox"]:checked {
+      background: linear-gradient(135deg, #1f77b4, #4da6ff);
+      border-color: transparent;
+    }
+    .right-sidebar input[type="checkbox"]:checked::after {
+      content: '✓';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* Basemap & Atmosphere select inside sidebar */
+    .right-sidebar .select-wrapper {
+      margin-bottom: 10px;
+    }
+    .right-sidebar .select-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(160, 180, 200, 0.6);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .right-sidebar select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid rgba(77, 166, 255, 0.2);
+      background: rgba(15, 25, 35, 0.7);
+      color: #c8d6e5;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .right-sidebar select:hover { border-color: rgba(77, 166, 255, 0.4); }
+    .right-sidebar select option {
+      background: #0f1923;
+      color: #c8d6e5;
+    }
+
+    /* Collapse button */
+    .right-sidebar .rs-toggle-btn {
+      position: absolute;
+      left: -24px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 48px;
+      background: rgba(15, 25, 35, 0.95);
+      border: 1px solid rgba(77, 166, 255, 0.15);
+      border-right: none;
+      border-radius: 8px 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4da6ff;
+      font-size: 16px;
+      cursor: pointer;
+      z-index: 10;
+      box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15);
+      transition: background 0.2s, color 0.2s;
+    }
+    .right-sidebar .rs-toggle-btn:hover {
+      background: rgba(77, 166, 255, 0.12);
+      color: #fff;
+    }
+
+    /* ===== LEGEND INSIDE SIDEBAR ===== */
+    .right-sidebar .legend-item {
+      margin: 8px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .right-sidebar .legend-color {
+      width: 28px;
+      height: 4px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(77, 166, 255, 0.15);
+    }
+    .right-sidebar .legend-item span {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #c8d6e5;
+    }
+    .right-sidebar .legend-heat {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(77, 166, 255, 0.1);
+    }
+    .right-sidebar .legend-heat-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(160, 180, 200, 0.5);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .right-sidebar .legend-gradient {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, rgba(0,0,255,0), #00f, #0ff, #0f0, #ff0, #f00);
+      margin-bottom: 4px;
+    }
+    .right-sidebar .legend-gradient-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: rgba(160, 180, 200, 0.4);
+    }
+
+    /* ===== ZONE C: FAB FLOATING BUTTONS ===== */
+    .fab-info, .fab-table {
+      position: fixed;
+      left: 14px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      background: rgba(15, 25, 35, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #4da6ff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 1000;
+    }
+    .fab-info {
+      bottom: 70px;
+    }
+    .fab-table {
+      bottom: 20px;
+    }
+    .fab-info:hover, .fab-table:hover {
+      background: rgba(77, 166, 255, 0.12);
+      border-color: rgba(77, 166, 255, 0.45);
+      transform: scale(1.06) translateY(-2px);
+      color: #fff;
+    }
+
+    /* ===== ZONE D: BOTTOM SHEET & OVERLAY ===== */
+    .bs-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 1098;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+      backdrop-filter: blur(2px);
+    }
+    .bs-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      width: 460px;
+      max-height: 390px;
+      z-index: 1099;
+      background: linear-gradient(180deg, rgba(15, 25, 35, 0.97), rgba(10, 18, 28, 0.98));
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(77, 166, 255, 0.22);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      transform: translateY(calc(100% + 24px));
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+
+    /* ===== COMPACT 2-COLUMN LAYOUT FOR DATASET INFO ===== */
+    .info-grid-container {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      padding: 4px 0;
+    }
+    @media (max-width: 768px) {
+      .info-grid-container {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 0;
+      }
+    }
+    .bottom-sheet.open {
+      transform: translateY(0);
+    }
+    body.sidebar-collapsed .bottom-sheet {
+      right: 0 !important;
+    }
+    .bottom-sheet .bs-handle {
+      width: 36px;
+      height: 4px;
+      background: rgba(160, 180, 200, 0.3);
+      border-radius: 2px;
+      margin: 8px auto 4px;
+      flex-shrink: 0;
+    }
+    .bottom-sheet .bs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 16px 10px;
+      border-bottom: 1px solid rgba(77, 166, 255, 0.1);
+      flex-shrink: 0;
+    }
+    .bottom-sheet .bs-tabs {
+      display: flex;
+      gap: 8px;
+    }
+    .bottom-sheet .bs-tab {
+      padding: 6px 14px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: rgba(160, 180, 200, 0.6);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.2s;
+    }
+    .bottom-sheet .bs-tab:hover {
+      color: #fff;
+    }
+    .bottom-sheet .bs-tab.active {
+      color: #4da6ff;
+      border-bottom-color: #4da6ff;
+    }
+    .bottom-sheet .bs-close {
+      background: none;
+      border: none;
+      color: rgba(160, 180, 200, 0.5);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+    .bottom-sheet .bs-close:hover {
+      color: #ff6b6b;
+    }
+    .bottom-sheet .bs-content {
+      flex: 1;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(77, 166, 255, 0.15) transparent;
+    }
+    .bottom-sheet .bs-content::-webkit-scrollbar { width: 5px; }
+    .bottom-sheet .bs-content::-webkit-scrollbar-track { background: transparent; }
+    .bottom-sheet .bs-content::-webkit-scrollbar-thumb { background: rgba(77, 166, 255, 0.15); border-radius: 4px; }
+
+    .bottom-sheet .bs-pane {
+      display: none;
+      padding: 16px;
+    }
+    .bottom-sheet .bs-pane.active {
+      display: block;
+    }
+
+    /* ===== POPUP STYLING ===== */
+    .leaflet-popup-content-wrapper {
+      background: linear-gradient(135deg, rgba(15, 25, 35, 0.96), rgba(25, 42, 62, 0.94)) !important;
+      backdrop-filter: blur(14px) !important;
+      border: 1px solid rgba(77, 166, 255, 0.2) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 12px 48px rgba(0,0,0,0.45), 0 0 0 1px rgba(77,166,255,0.08) !important;
+      color: #e0e6ed !important;
+      padding: 0 !important;
+    }
+    .leaflet-popup-tip {
+      background: rgba(15, 25, 35, 0.96) !important;
+      border: 1px solid rgba(77, 166, 255, 0.15) !important;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2) !important;
+    }
+    .leaflet-popup-content { margin: 0 !important; }
+    .popup-content {
+      padding: 16px 18px;
+      min-width: 240px;
+      max-width: 320px;
+      font-family: 'Inter', sans-serif;
+    }
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(77, 166, 255, 0.12);
+    }
+    .popup-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .popup-icon.canal { background: rgba(31, 119, 180, 0.2); border: 1px solid rgba(31, 119, 180, 0.3); }
+    .popup-icon.river { background: rgba(13, 71, 161, 0.25); border: 1px solid rgba(13, 71, 161, 0.35); }
+    .popup-icon.stream { background: rgba(77, 166, 255, 0.15); border: 1px solid rgba(77, 166, 255, 0.25); }
+    .popup-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.2;
+    }
+    .popup-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .popup-table tr td {
+      padding: 5px 0;
+      font-size: 12px;
+      vertical-align: middle;
+    }
+    .popup-table tr td:first-child {
+      color: rgba(160, 180, 200, 0.6);
+      font-weight: 500;
+      width: 60px;
+    }
+    .popup-table tr td:last-child {
+      text-align: right;
+      font-weight: 600;
+      color: #c8d6e5;
+    }
+    .popup-type-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: capitalize;
+    }
+    .popup-type-badge.canal {
+      background: rgba(31, 119, 180, 0.2);
+      color: #1f77b4;
+      border: 1px solid rgba(31, 119, 180, 0.3);
+    }
+    .popup-type-badge.river {
+      background: rgba(13, 71, 161, 0.25);
+      color: #5b9bd5;
+      border: 1px solid rgba(13, 71, 161, 0.35);
+    }
+    .popup-type-badge.stream {
+      background: rgba(77, 166, 255, 0.15);
+      color: #4da6ff;
+      border: 1px solid rgba(77, 166, 255, 0.25);
+    }
+
+    /* Wikipedia section in popup */
+    .popup-wiki {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: rgba(77, 166, 255, 0.04);
+      border: 1px solid rgba(77, 166, 255, 0.1);
+      border-radius: 8px;
+    }
+    .popup-wiki-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: rgba(160, 180, 200, 0.5);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .popup-wiki-title svg { flex-shrink: 0; }
+    .popup-wiki-extract {
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: rgba(200, 214, 229, 0.8);
+      margin-bottom: 6px;
+      max-height: 80px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+    }
+    .popup-wiki-loading {
+      font-size: 11px;
+      color: rgba(160, 180, 200, 0.4);
+      font-style: italic;
+    }
+    .popup-wiki-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #4da6ff;
+      text-decoration: none;
+      padding: 3px 8px;
+      background: rgba(77, 166, 255, 0.1);
+      border-radius: 5px;
+      transition: all 0.2s;
+    }
+    .popup-wiki-link:hover {
+      background: rgba(77, 166, 255, 0.2);
+      transform: translateY(-1px);
+    }
+    .popup-wiki-none {
+      font-size: 11px;
+      color: rgba(160, 180, 200, 0.35);
+      font-style: italic;
+    }
+
+    .popup-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(77, 166, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .popup-source {
+      font-size: 10px;
+      color: rgba(160, 180, 200, 0.4);
+      font-weight: 400;
+    }
+    .popup-zoom-btn {
+      padding: 5px 12px;
+      background: linear-gradient(135deg, rgba(77, 166, 255, 0.15), rgba(77, 166, 255, 0.08));
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      border-radius: 6px;
+      color: #4da6ff;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .popup-zoom-btn:hover {
+      background: rgba(77, 166, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    /* ===== TOOLTIP ===== */
+    .waterway-tooltip {
+      background: rgba(15, 25, 35, 0.9) !important;
+      backdrop-filter: blur(8px) !important;
+      border: 1px solid rgba(77, 166, 255, 0.2) !important;
+      border-radius: 6px !important;
+      color: #e0e6ed !important;
+      font-family: 'Inter', sans-serif !important;
+      font-size: 11px !important;
+      font-weight: 500 !important;
+      padding: 4px 10px !important;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3) !important;
+    }
+    .waterway-tooltip::before {
+      border-top-color: rgba(15, 25, 35, 0.9) !important;
+    }
+
+    /* ===== LOADING OVERLAY (Wave Animation) ===== */
+    .loading-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(180deg, #060c14 0%, #0a1520 40%, #0d1b2a 100%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
+    .loading-overlay.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loading-content {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+    }
+    .loading-logo {
+      font-size: 34px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+      text-shadow: 0 2px 30px rgba(77,166,255,0.25);
+    }
+    .loading-logo .accent { color: #4da6ff; }
+    .loading-sub {
+      font-size: 13px;
+      color: rgba(160, 180, 200, 0.5);
+      margin-bottom: 34px;
+      font-weight: 400;
+      letter-spacing: 0.8px;
+    }
+    .loading-progress-track {
+      width: 200px;
+      height: 3px;
+      background: rgba(77, 166, 255, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 0 auto 16px;
+    }
+    .loading-progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #1f77b4, #4da6ff, #81d4fa);
+      border-radius: 3px;
+      transition: width 0.4s ease;
+      box-shadow: 0 0 16px rgba(77,166,255,0.5);
+    }
+    .loading-percent {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(77, 166, 255, 0.65);
+      letter-spacing: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .loading-waves {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 60%;
+      overflow: hidden;
+      z-index: 1;
+      transform: translateY(100%);
+      transition: transform 0.6s ease;
+    }
+    .loading-wave {
+      position: absolute;
+      bottom: -30px;
+      left: -50%;
+      width: 200%;
+      height: 100%;
+      border-radius: 43% 57% 44% 56%;
+    }
+    .loading-wave.w1 {
+      background: rgba(31, 119, 180, 0.1);
+      animation: loadWaveRotate 7s linear infinite;
+    }
+    .loading-wave.w2 {
+      background: rgba(77, 166, 255, 0.07);
+      animation: loadWaveRotate 5s linear infinite reverse;
+      bottom: -40px;
+      border-radius: 47% 53% 42% 58%;
+    }
+    .loading-wave.w3 {
+      background: rgba(13, 71, 161, 0.12);
+      animation: loadWaveRotate 9s linear infinite;
+      bottom: -50px;
+      border-radius: 45% 55% 48% 52%;
+    }
+    @keyframes loadWaveRotate {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* ===== NOTIFICATION TOAST ===== */
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      z-index: 9998;
+      padding: 12px 24px;
+      background: rgba(15, 25, 35, 0.95);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e0e6ed;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    .toast.error { border-color: rgba(255, 80, 80, 0.4); }
+    .toast.error .toast-icon { color: #ff6b6b; }
+    .toast.success { border-color: rgba(80, 200, 120, 0.4); }
+    .toast.success .toast-icon { color: #50c878; }
+
+    /* ===== MARKER CLUSTER LABEL STYLING ===== */
+    .marker-cluster-label {
+      background: rgba(15, 25, 35, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(77, 166, 255, 0.25);
+      border-radius: 16px;
+      padding: 3px 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      color: #e0e6ed;
+      white-space: nowrap;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.35);
+      text-align: center;
+      line-height: 1.3;
+      pointer-events: auto;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .marker-cluster-label:hover {
+      transform: scale(1.08);
+      box-shadow: 0 5px 18px rgba(0,0,0,0.45), 0 0 10px rgba(77,166,255,0.15);
+      z-index: 999 !important;
+    }
+    .marker-cluster-label.canal { border-color: rgba(31, 119, 180, 0.45); color: #5ba8e0; }
+    .marker-cluster-label.river { border-color: rgba(13, 71, 161, 0.5); color: #7bbaf5; }
+    .marker-cluster-label.stream { border-color: rgba(77, 166, 255, 0.35); color: #8fc9ff; }
+
+    /* Cluster group icon overrides */
+    .marker-cluster-small,
+    .marker-cluster-medium,
+    .marker-cluster-large {
+      background: rgba(15, 25, 35, 0.7) !important;
+      border: 2px solid rgba(77, 166, 255, 0.3) !important;
+      border-radius: 50% !important;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.4), 0 0 12px rgba(77,166,255,0.1) !important;
+      transition: transform 0.2s ease;
+    }
+    .marker-cluster-small:hover,
+    .marker-cluster-medium:hover,
+    .marker-cluster-large:hover {
+      transform: scale(1.12);
+    }
+    .marker-cluster-small { border-color: rgba(77, 166, 255, 0.3) !important; }
+    .marker-cluster-medium { border-color: rgba(31, 119, 180, 0.4) !important; }
+    .marker-cluster-large { border-color: rgba(13, 71, 161, 0.5) !important; }
+
+    .marker-cluster-small div,
+    .marker-cluster-medium div,
+    .marker-cluster-large div {
+      background: linear-gradient(135deg, rgba(31, 119, 180, 0.5), rgba(77, 166, 255, 0.35)) !important;
+      color: #fff !important;
+      font-family: 'Inter', sans-serif !important;
+      font-weight: 700 !important;
+      font-size: 12px !important;
+      border-radius: 50% !important;
+      width: 32px !important;
+      height: 32px !important;
+      line-height: 32px !important;
+      text-align: center !important;
+      margin-left: 4px !important;
+      margin-top: 4px !important;
+    }
+    .marker-cluster-medium div {
+      width: 36px !important;
+      height: 36px !important;
+      line-height: 36px !important;
+      margin-left: 2px !important;
+      margin-top: 2px !important;
+      font-size: 13px !important;
+    }
+    .marker-cluster-large div {
+      width: 40px !important;
+      height: 40px !important;
+      line-height: 40px !important;
+      margin-left: 0 !important;
+      margin-top: 0 !important;
+      font-size: 14px !important;
+    }
+
+    /* Cluster spiderfy lines */
+    .leaflet-cluster-anim .leaflet-marker-icon,
+    .leaflet-cluster-anim .leaflet-marker-shadow {
+      transition: transform 0.3s ease-out, opacity 0.3s ease;
+    }
+
+    /* ===== ANIMATIONS ===== */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 4px rgba(77,166,255,0.2); }
+      50% { box-shadow: 0 0 12px rgba(77,166,255,0.4); }
+    }
+
+    /* ===== WATERWAY HALO / OUTLINE EFFECT ===== */
+    #map.basemap-light .leaflet-overlay-pane path {
+      filter: drop-shadow(0 0 1.5px rgba(0,0,0,0.5)) drop-shadow(0 0 3px rgba(0,0,0,0.25));
+    }
+    #map.basemap-dark .leaflet-overlay-pane path {
+      filter: drop-shadow(0 0 2px rgba(180,210,255,0.6)) drop-shadow(0 0 5px rgba(77,166,255,0.3));
+    }
+
+    /* ===== MEASUREMENT HELP BAR ===== */
+    .measure-help-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 10px 16px;
+      background: linear-gradient(135deg, rgba(255,102,0,0.12), rgba(255,153,0,0.08));
+      border-bottom: 1px solid rgba(255,102,0,0.3);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      color: #ffc078;
+      font-weight: 500;
+      animation: fadeSlideIn 0.3s ease;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .measure-help-bar.visible { display: flex; }
+    .measure-help-bar .mh-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .measure-help-bar kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 4px;
+      font-size: 10px;
+      font-family: 'Inter', monospace;
+      color: #ffd699;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .measure-help-bar .mh-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255,153,0,0.2);
+    }
+
+    /* ===== ACCESSIBILITY: FOCUS VISIBLE ===== */
+    .layer-control input[type="checkbox"]:focus-visible {
+      outline: 2px solid #4da6ff;
+      outline-offset: 2px;
+    }
+    .at-btn:focus-visible, .at-close:focus-visible,
+    .search-box button:focus-visible,
+    .legend-toggle:focus-visible, .sidebar-toggle:focus-visible,
+    .attr-table-toggle:focus-visible, .popup-zoom-btn:focus-visible {
+      outline: 2px solid #4da6ff;
+      outline-offset: 2px;
+    }
+    .search-box input:focus-visible {
+      outline: none;
+      border-color: rgba(77, 166, 255, 0.6);
+      box-shadow: 0 0 0 3px rgba(77, 166, 255, 0.12), 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .layer-control select:focus-visible {
+      outline: 2px solid #4da6ff;
+      outline-offset: 2px;
+    }
+
+    /* ===== LEAFLET OVERRIDES ===== */
+    .leaflet-control-zoom a {
+      background: rgba(15, 25, 35, 0.92) !important;
+      backdrop-filter: blur(14px) !important;
+      color: #4da6ff !important;
+      border: 1px solid rgba(77, 166, 255, 0.2) !important;
+      transition: all 0.2s ease !important;
+      width: 34px !important;
+      height: 34px !important;
+      line-height: 34px !important;
+      font-size: 16px !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: rgba(77, 166, 255, 0.12) !important;
+      color: #fff !important;
+    }
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3) !important;
+      border-radius: 10px !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom-in { border-radius: 10px 10px 0 0 !important; border-bottom: none !important; }
+    .leaflet-control-zoom-out { border-radius: 0 0 10px 10px !important; }
+
+    .leaflet-control-attribution {
+      background: rgba(15, 25, 35, 0.8) !important;
+      color: rgba(160, 180, 200, 0.5) !important;
+      font-size: 10px !important;
+      backdrop-filter: blur(8px) !important;
+      border-radius: 6px 0 0 0 !important;
+    }
+    .leaflet-control-attribution a { color: rgba(77, 166, 255, 0.7) !important; }
+
+    /* Fullscreen control */
+    .leaflet-control-fullscreen a {
+      background: rgba(15, 25, 35, 0.92) !important;
+      backdrop-filter: blur(14px) !important;
+      border: 1px solid rgba(77, 166, 255, 0.2) !important;
+      border-radius: 10px !important;
+      width: 34px !important;
+      height: 34px !important;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3) !important;
+    }
+    .leaflet-control-fullscreen a:hover {
+      background: rgba(77, 166, 255, 0.12) !important;
+    }
+
+    /* Measure control styling */
+    .leaflet-control-measure {
+      border: none !important;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3) !important;
+      border-radius: 10px !important;
+    }
+    .leaflet-control-measure .leaflet-control-measure-toggle {
+      background-color: rgba(15, 25, 35, 0.92) !important;
+      border: 1px solid rgba(77, 166, 255, 0.2) !important;
+      border-radius: 10px !important;
+      width: 34px !important;
+      height: 34px !important;
+    }
+    .leaflet-control-measure .leaflet-control-measure-toggle:hover {
+      background-color: rgba(77, 166, 255, 0.12) !important;
+    }
+    .leaflet-control-measure .startprompt h3,
+    .leaflet-control-measure .leaflet-control-measure-interaction h3 {
+      color: #333 !important;
+    }    /* ===== ZONE E: FLOATING COORDS ===== */
+    .coords-display {
+      position: fixed;
+      bottom: 12px;
+      left: 14px;
+      z-index: 1000;
+      padding: 3px 8px;
+      background: rgba(15, 25, 35, 0.7);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 500;
+      color: rgba(160, 180, 200, 0.65);
+      font-family: 'Inter', 'Courier New', monospace;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+    }
+
+    /* ===== TYPE FILTER & DOTS ===== */
+    .type-filter-group {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(77, 166, 255, 0.1);
+    }
+    .type-filter-group .filter-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(160, 180, 200, 0.6);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .filter-color {
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    .at-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .at-dot.canal { background: #1f77b4; }
+    .at-dot.river { background: #0d47a1; }
+    .at-dot.stream { background: #4da6ff; }
+
+    /* ===== RESPONSIVE MEDIA QUERIES ===== */
+    @media (max-width: 1150px) {
+      .right-sidebar {
+        width: 260px;
+      }
+      .right-sidebar.collapsed {
+        transform: translateX(260px);
+      }
+      #map {
+        right: 0 !important;
+      }
+    }
+    @media (max-width: 768px) {
+      .top-bar {
+        padding: 0 10px;
+      }
+      .top-bar .tb-brand span:not(.accent) {
+        display: none; /* Hide "Waterways" label on very small screens to fit search */
+      }
+      .top-bar .tb-search {
+        max-width: 240px;
+      }
+      .top-bar button {
+        padding: 8px 10px;
+      }
+      .right-sidebar {
+        z-index: 1200; /* Sidebar sits above top-bar on mobile when opened */
+      }
+      .bottom-sheet {
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        bottom: 0 !important;
+        max-height: 70vh !important;
+        border-radius: 16px 16px 0 0 !important;
+        border-bottom: none !important;
+        border-left: none !important;
+        border-right: none !important;
+        transform: translateY(calc(100% + 10px)) !important;
+      }
+      .bottom-sheet.open {
+        transform: translateY(0) !important;
+      }
+
+    }
+    @media (max-width: 480px) {
+      .top-bar .tb-brand .badge {
+        display: none;
+      }
+      .top-bar .tb-search {
+        max-width: 180px;
+      }
+    }
+
+    /* ===== FLOW ANIMATION ===== */
+    .flow-animated {
+      stroke-dasharray: 16 8 !important;
+      animation: flowAnim 1.5s linear infinite !important;
+    }
+    @keyframes flowAnim {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -24; }
+    }
+
+    /* ===== ENHANCED STATS ===== */
+    .length-stats { margin: 6px 0; }
+    .ls-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+    .ls-color { width: 18px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+    .ls-name { font-size: 11px; font-weight: 500; color: rgba(160,180,200,0.6); flex: 1; text-transform: capitalize; }
+    .ls-val { font-size: 11px; font-weight: 700; color: #4da6ff; }
+    .total-len-card {
+      background: rgba(77,166,255,0.06);
+      border: 1px solid rgba(77,166,255,0.1);
+      border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 6px;
+    }
+    .total-len-num { font-size: 20px; font-weight: 700; color: #4da6ff; line-height: 1; }
+    .total-len-unit { font-size: 10px; font-weight: 500; color: rgba(160,180,200,0.5); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.3px; }
+
+    /* ===== PRINT STYLES ===== */
+    @media print {
+      .header, .search-box, .layer-control, .legend-toggle, .sidebar-toggle,
+      .toast, .loading-overlay, .attr-table-toggle, .attr-table-panel,
+      .coords-display, .leaflet-control-zoom, .leaflet-control-fullscreen,
+      .leaflet-control-measure, .sidebar, .legend,
+      .atmosphere-overlay, .rain-container, .ripple-container,
+      #particleCanvas, .measure-help-bar { display: none !important; }
+      .leaflet-control-attribution { display: none !important; }
+      #map { height: 100vh !important; width: 100vw !important; filter: none !important; }
+      body { background: #fff !important; }
+    }
+
+    /* ===== WATER RIPPLE CLICK EFFECT ===== */
+    .ripple-container {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 500;
+      overflow: hidden;
+    }
+    .ripple-ring {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .ripple-ring.r1 {
+      border: 2px solid rgba(77, 166, 255, 0.5);
+      box-shadow: 0 0 12px rgba(77, 166, 255, 0.25);
+      animation: rippleExpand 1.3s cubic-bezier(0, 0.4, 0.2, 1) forwards;
+    }
+    .ripple-ring.r2 {
+      border: 1.5px solid rgba(77, 166, 255, 0.35);
+      animation: rippleExpand 1.3s 0.12s cubic-bezier(0, 0.4, 0.2, 1) forwards;
+    }
+    .ripple-ring.r3 {
+      border: 1px solid rgba(77, 166, 255, 0.2);
+      animation: rippleExpand 1.3s 0.24s cubic-bezier(0, 0.4, 0.2, 1) forwards;
+    }
+    @keyframes rippleExpand {
+      0% { width: 0; height: 0; opacity: 1; }
+      100% { width: 180px; height: 180px; opacity: 0; }
+    }
+
+    /* ===== ATMOSPHERE OVERLAY ===== */
+    .atmosphere-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      z-index: 450;
+      transition: opacity 0.8s ease;
+      opacity: 0;
+    }
+    .atmosphere-overlay.active { opacity: 1; }
+    .atmosphere-overlay.sunset {
+      background: linear-gradient(180deg,
+        rgba(255, 140, 50, 0.12) 0%,
+        rgba(255, 80, 60, 0.08) 50%,
+        rgba(120, 40, 100, 0.15) 100%);
+    }
+    .atmosphere-overlay.midnight {
+      background: linear-gradient(180deg,
+        rgba(5, 5, 30, 0.45) 0%,
+        rgba(10, 15, 40, 0.35) 50%,
+        rgba(5, 10, 25, 0.5) 100%);
+    }
+    .atmosphere-overlay.aurora {
+      background: linear-gradient(160deg,
+        rgba(0, 255, 150, 0.05) 0%,
+        rgba(0, 150, 255, 0.04) 30%,
+        rgba(120, 0, 255, 0.06) 60%,
+        rgba(0, 255, 200, 0.04) 100%);
+      animation: auroraShift 8s ease-in-out infinite alternate;
+    }
+    .atmosphere-overlay.rainy {
+      background: linear-gradient(180deg,
+        rgba(30, 40, 55, 0.25) 0%,
+        rgba(20, 30, 40, 0.15) 100%);
+    }
+    @keyframes auroraShift {
+      0% { filter: hue-rotate(0deg) brightness(1); }
+      50% { filter: hue-rotate(40deg) brightness(1.2); }
+      100% { filter: hue-rotate(-20deg) brightness(0.9); }
+    }
+    .rain-container {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      z-index: 451;
+      overflow: hidden;
+      display: none;
+    }
+    .rain-container.active { display: block; }
+    .rain-drop {
+      position: absolute;
+      top: -20px;
+      width: 1px;
+      background: linear-gradient(180deg, transparent, rgba(174, 200, 230, 0.45));
+      animation: rainFall linear infinite;
+    }
+    @keyframes rainFall {
+      0% { transform: translateY(-10vh); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(110vh); opacity: 0; }
+    }
+    #map.atmosphere-sunset { filter: saturate(1.2) sepia(0.08) brightness(1.02); }
+    #map.atmosphere-midnight { filter: brightness(0.65) saturate(0.7) contrast(1.15); }
+    #map.atmosphere-rainy { filter: brightness(0.82) saturate(0.65) contrast(1.05); }
+    #map.atmosphere-aurora { filter: brightness(0.88) saturate(1.2); }
+
+    /* Particle canvas overlay */
+    #particleCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      pointer-events: none;
+      z-index: 448;
+    }
+
+    /* Particle canvas overlay */
+    #particleCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      pointer-events: none;
+      z-index: 448;
+    }
+
+    /* Animated counter glow */
+    .stat-number.counting { text-shadow: 0 0 15px rgba(77,166,255,0.5); transition: text-shadow 0.3s; }
+    .total-len-num.counting { text-shadow: 0 0 15px rgba(77,166,255,0.5); transition: text-shadow 0.3s; }
+
+    /* ===== INTERACTIVE SIDEBAR ACCORDIONS ===== */
+    .rs-card {
+      border: 1px solid rgba(77, 166, 255, 0.1);
+      background: rgba(15, 25, 35, 0.4);
+      border-radius: 10px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
+    }
+    .rs-card:hover {
+      border-color: rgba(77, 166, 255, 0.22);
+      background: rgba(15, 25, 35, 0.55);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+    .rs-card.active {
+      border-color: rgba(77, 166, 255, 0.35);
+      background: rgba(15, 25, 35, 0.7);
+    }
+    .rs-card-header {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s;
+    }
+    .rs-card-header:hover {
+      background: rgba(77, 166, 255, 0.05);
+    }
+    .rs-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: rgba(160, 180, 200, 0.8);
+    }
+    .rs-card-title svg {
+      color: #4da6ff;
+    }
+    .rs-card-chevron {
+      font-size: 10px;
+      color: rgba(160, 180, 200, 0.5);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .rs-card.collapsed .rs-card-chevron {
+      transform: rotate(-90deg);
+    }
+    .rs-card-body {
+      padding: 0 14px 14px 14px;
+      display: block;
+      transition: max-height 0.3s ease-out;
+    }
+    .rs-card.collapsed .rs-card-body {
+      display: none;
+    }
+
+    /* Basemap Tile Grid */
+    .basemap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .basemap-tile {
+      background: rgba(15, 25, 35, 0.6);
+      border: 1px solid rgba(77, 166, 255, 0.15);
+      border-radius: 8px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .basemap-tile:hover {
+      border-color: rgba(77, 166, 255, 0.4);
+      background: rgba(77, 166, 255, 0.08);
+      transform: translateY(-1px);
+    }
+    .basemap-tile.active {
+      border-color: #4da6ff;
+      background: rgba(77, 166, 255, 0.15);
+      box-shadow: 0 0 12px rgba(77, 166, 255, 0.18), inset 0 0 0 1px rgba(77, 166, 255, 0.2);
+    }
+    .basemap-tile-icon {
+      font-size: 16px;
+    }
+    .basemap-tile-label {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #c8d6e5;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    .basemap-tile.active .basemap-tile-label {
+      color: #fff;
+    }
+
+
+
+    /* Dynamic Stats Bars */
+    .sidebar-stats {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sb-stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sb-stat-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+    .sb-stat-name {
+      font-weight: 600;
+      color: #c8d6e5;
+      text-transform: capitalize;
+    }
+    .sb-stat-val {
+      font-weight: 700;
+      color: #4da6ff;
+    }
+    .sb-stat-bar-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+    }
+    .sb-stat-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      width: 0%;
+      transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .sb-stat-bar-fill.canal { background: linear-gradient(90deg, #1f77b4, #4da6ff); }
+    .sb-stat-bar-fill.river { background: linear-gradient(90deg, #0d47a1, #1f77b4); }
+    .sb-stat-bar-fill.stream { background: linear-gradient(90deg, #4da6ff, #81d4fa); }
+    
+    .sidebar-totals-card {
+      background: rgba(77, 166, 255, 0.05);
+      border: 1px solid rgba(77, 166, 255, 0.12);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: center;
+    }
+    .sb-total-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sb-total-num {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .sb-total-label {
+      font-size: 9px;
+      color: rgba(160, 180, 200, 0.5);
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    /* Historic Tour list */
+    .tour-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .tour-item {
+      background: rgba(15, 25, 35, 0.55);
+      border: 1px solid rgba(77, 166, 255, 0.12);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .tour-item:hover {
+      border-color: rgba(77, 166, 255, 0.35);
+      background: rgba(77, 166, 255, 0.08);
+      transform: translateX(4px);
+    }
+    .tour-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tour-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .tour-desc {
+      font-size: 9.5px;
+      color: rgba(160, 180, 200, 0.55);
+    }
+    .tour-arrow {
+      font-size: 12px;
+      color: #4da6ff;
+      transition: transform 0.2s;
+    }
+    .tour-item:hover .tour-arrow {
+      transform: scale(1.2);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Overlay (Wave Animation) -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-waves" id="loadingWaves">
+      <div class="loading-wave w1"></div>
+      <div class="loading-wave w2"></div>
+      <div class="loading-wave w3"></div>
+    </div>
+    <div class="loading-content">
+      <div class="loading-logo">🌊 <span class="accent">Ghent</span> Waterways</div>
+      <div class="loading-sub">Preparing waterway network data…</div>
+      <div class="loading-progress-track">
+        <div class="loading-progress-fill" id="loadingProgress"></div>
+      </div>
+      <div class="loading-percent" id="loadingPercent">0%</div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">
+    <span class="toast-icon"></span>
+    <span class="toast-message"></span>
+  </div>
+
+  <!-- Map Container -->
+  <div id="map" class="basemap-light">
+    <!-- Visual overlays inside map for correct z-stacking with Leaflet panes -->
+    <div class="atmosphere-overlay" id="atmosphereOverlay"></div>
+    <div class="rain-container" id="rainContainer"></div>
+    <div class="ripple-container" id="rippleContainer"></div>
+  </div>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="tb-brand">🌊 <span class="tb-brand-text">Waterway Network & Urban Water Infrastructure of <span class="accent">Ghent</span>, Belgium</span> <span class="badge">WebGIS</span></div>
+    <div class="tb-search">
+      <div class="search-wrapper">
+        <button class="search-icon-btn" id="searchBtn" aria-label="Search" title="Search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+        <input type="text" id="searchInput" placeholder="Search waterway by name…" aria-label="Search waterways" autocomplete="off">
+        <span class="search-results-badge" id="searchBadge"></span>
+        <button class="clear-btn" id="clearBtn" aria-label="Clear search" title="Clear search">✕</button>
+        <!-- Autocomplete Dropdown -->
+        <div class="autocomplete-dropdown" id="autocompleteDropdown"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Sidebar -->
+  <div class="right-sidebar" id="rightSidebar">
+    <button class="rs-toggle-btn" id="sidebarCollapseBtn">‹</button>
+    <div class="rs-scroll">
+      
+      <!-- CARD 1: 🗺️ MAP CONTROLS -->
+      <div class="rs-card" id="cardMapControls">
+        <div class="rs-card-header">
+          <div class="rs-card-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+            Map Controls
+          </div>
+          <span class="rs-card-chevron">▼</span>
+        </div>
+        <div class="rs-card-body">
+          <!-- Basemap Selector -->
+          <div class="select-wrapper">
+            <div class="select-label" style="margin-bottom: 6px;">Basemap Style</div>
+            <div class="basemap-grid">
+              <div class="basemap-tile active" data-value="osm">
+                <span class="basemap-tile-icon">🗺️</span>
+                <span class="basemap-tile-label">OSM Map</span>
+              </div>
+              <div class="basemap-tile" data-value="cartoDark">
+                <span class="basemap-tile-icon">🌙</span>
+                <span class="basemap-tile-label">Carto Dark</span>
+              </div>
+              <div class="basemap-tile" data-value="cartoLight">
+                <span class="basemap-tile-icon">☀️</span>
+                <span class="basemap-tile-label">Carto Light</span>
+              </div>
+              <div class="basemap-tile" data-value="satellite">
+                <span class="basemap-tile-icon">📡</span>
+                <span class="basemap-tile-label">Satellite</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2: 🥞 LAYERS & LEGEND -->
+      <div class="rs-card" id="cardLayersLegend">
+        <div class="rs-card-header">
+          <div class="rs-card-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+            Layers & Legend
+          </div>
+          <span class="rs-card-chevron">▼</span>
+        </div>
+        <div class="rs-card-body">
+          <!-- Layer Toggles -->
+          <div style="margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px;">
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="waterwaysToggle" checked>
+              🥞 Waterways
+            </label>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="labelsToggle" checked>
+              🏷️ Waterway Labels
+            </label>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="heatmapToggle">
+              🔥 Density Heatmap
+            </label>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="legendToggle" checked>
+              📋 Legend Panel
+            </label>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="flowToggle">
+              🌊 Flow Particles
+            </label>
+          </div>
+
+          <!-- Type Filters -->
+          <div class="type-filter-group" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(77, 166, 255, 0.1);">
+            <div class="filter-label" style="margin-bottom: 6px;">Filter by Water Type</div>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="filterCanal" checked>
+              <span class="filter-color" style="background:#1f77b4;"></span> 🚢 Canal
+            </label>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="filterRiver" checked>
+              <span class="filter-color" style="background:#0d47a1;"></span> 🏞️ River
+            </label>
+            <label style="margin: 4px 0;">
+              <input type="checkbox" id="filterStream" checked>
+              <span class="filter-color" style="background:#4da6ff;"></span> 💧 Stream
+            </label>
+          </div>
+
+          <!-- Dynamic Legend Section -->
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(77, 166, 255, 0.1);" id="legendSection">
+            <div class="legend-item">
+              <div class="legend-color" style="background: #0d47a1; box-shadow: 0 0 8px rgba(13, 71, 161, 0.4);"></div>
+              <span>🏞️ River</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-color" style="background: #1f77b4; box-shadow: 0 0 8px rgba(31, 119, 180, 0.4);"></div>
+              <span>🚢 Canal</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-color" style="background: #4da6ff; box-shadow: 0 0 8px rgba(77, 166, 255, 0.4);"></div>
+              <span>💧 Stream</span>
+            </div>
+            <!-- Heatmap legend (shown when heatmap is on) -->
+            <div class="legend-heat" id="legendHeat" style="display: none; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(77, 166, 255, 0.08);">
+              <div class="legend-heat-title">Density Heatmap</div>
+              <div class="legend-gradient"></div>
+              <div class="legend-gradient-labels">
+                <span>Low</span>
+                <span>Medium</span>
+                <span>High</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 3: 📊 DYNAMIC STATISTICS -->
+      <div class="rs-card" id="cardStatistics">
+        <div class="rs-card-header">
+          <div class="rs-card-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            Live Statistics
+          </div>
+          <span class="rs-card-chevron">▼</span>
+        </div>
+        <div class="rs-card-body">
+          <div class="sidebar-totals-card">
+            <div class="sb-total-item" style="border-right: 1px solid rgba(77, 166, 255, 0.15);">
+              <span class="sb-total-num" id="sbTotalLength">0.0 km</span>
+              <span class="sb-total-label">Total Length</span>
+            </div>
+            <div class="sb-total-item">
+              <span class="sb-total-num" id="sbActiveFeatures">0</span>
+              <span class="sb-total-label">Segments</span>
+            </div>
+          </div>
+          
+          <div class="sidebar-stats">
+            <!-- Canal Stat -->
+            <div class="sb-stat-item">
+              <div class="sb-stat-label-row">
+                <span class="sb-stat-name">🚢 Canals</span>
+                <span class="sb-stat-val" id="sbValCanal">0.0 km (0)</span>
+              </div>
+              <div class="sb-stat-bar-track">
+                <div class="sb-stat-bar-fill canal" id="sbBarFillCanal"></div>
+              </div>
+            </div>
+            <!-- River Stat -->
+            <div class="sb-stat-item">
+              <div class="sb-stat-label-row">
+                <span class="sb-stat-name">🏞️ Rivers</span>
+                <span class="sb-stat-val" id="sbValRiver">0.0 km (0)</span>
+              </div>
+              <div class="sb-stat-bar-track">
+                <div class="sb-stat-bar-fill river" id="sbBarFillRiver"></div>
+              </div>
+            </div>
+            <!-- Stream Stat -->
+            <div class="sb-stat-item">
+              <div class="sb-stat-label-row">
+                <span class="sb-stat-name">💧 Streams</span>
+                <span class="sb-stat-val" id="sbValStream">0.0 km (0)</span>
+              </div>
+              <div class="sb-stat-bar-track">
+                <div class="sb-stat-bar-fill stream" id="sbBarFillStream"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 4: ⛵ HISTORIC TOUR (Collapsed by default) -->
+      <div class="rs-card collapsed" id="cardHistoricTour">
+        <div class="rs-card-header">
+          <div class="rs-card-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            Historic Tour
+          </div>
+          <span class="rs-card-chevron">▼</span>
+        </div>
+        <div class="rs-card-body">
+          <div style="font-size: 10px; color: rgba(160, 180, 200, 0.6); margin-bottom: 8px; line-height: 1.4;">
+            Klik lokasi bersejarah di bawah untuk langsung menuju koordinat spasi dan membuka penjelasannya secara interaktif!
+          </div>
+          <div class="tour-list">
+            <div class="tour-item" onclick="zoomToWaterwayByName('Leie')">
+              <div class="tour-info">
+                <span class="tour-title">🏞️ River Leie (Lys)</span>
+                <span class="tour-desc">Jantung Graslei & Korenlei historic core</span>
+              </div>
+              <span class="tour-arrow">➔</span>
+            </div>
+            <div class="tour-item" onclick="zoomToWaterwayByName('Lieve')">
+              <div class="tour-info">
+                <span class="tour-title">🚢 Lieve Canal</span>
+                <span class="tour-desc">Terusan tertua kota Ghent (Abad ke-13)</span>
+              </div>
+              <span class="tour-arrow">➔</span>
+            </div>
+            <div class="tour-item" onclick="zoomToWaterwayByName('Schelde')">
+              <div class="tour-info">
+                <span class="tour-title">🏞️ River Scheldt</span>
+                <span class="tour-desc">Jalur pasokan air utama kota Ghent</span>
+              </div>
+              <span class="tour-arrow">➔</span>
+            </div>
+            <div class="tour-item" onclick="zoomToWaterwayByName('Coupure')">
+              <div class="tour-info">
+                <span class="tour-title">🚢 Coupure Canal</span>
+                <span class="tour-desc">Terusan rindang bergaya kolonial (1751)</span>
+              </div>
+              <span class="tour-arrow">➔</span>
+            </div>
+            <div class="tour-item" onclick="zoomToWaterwayByName('Ketelvest')">
+              <div class="tour-info">
+                <span class="tour-title">💧 Ketelvest</span>
+                <span class="tour-desc">Terusan parit bersejarah sejak tahun 1084</span>
+              </div>
+              <span class="tour-arrow">➔</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dim overlay for Bottom Sheet -->
+  <div class="bs-overlay" id="bsOverlay"></div>
+
+  <!-- Bottom Sheet -->
+  <div class="bottom-sheet" id="bottomSheet">
+    <div class="bs-handle"></div>
+    <div class="bs-header">
+      <div class="bs-tabs">
+        <button class="bs-tab active" data-tab="info" id="tabBtnInfo">ℹ Dataset Info</button>
+        <button class="bs-tab" data-tab="table" id="tabBtnTable">🗃 Attribute Table</button>
+      </div>
+      <button class="bs-close" id="bsCloseBtn" aria-label="Close bottom panel">✕</button>
+    </div>
+    <div class="bs-content">
+      <!-- Tab 1: Dataset Info -->
+      <div class="bs-pane active" id="bsPaneInfo">
+        <div class="info-grid-container">
+          
+          <!-- Kolom Kiri: Metadata & Deskripsi -->
+          <div class="info-grid-col-left">
+            <div class="dataset-title-block" style="margin-bottom: 12px;">
+              <h2 style="font-size: 15px; font-weight: 700; color: #fff; margin: 0 0 4px 0; line-height: 1.3;">Waterway Network & Urban Water Infrastructure of Ghent, Belgium</h2>
+              <p style="font-size: 11px; color: rgba(160, 180, 200, 0.75); margin: 0;">A Thematic Map of Urban Canals and Water Systems</p>
+            </div>
+            <div style="height: 1px; background: rgba(77, 166, 255, 0.15); margin: 8px 0;"></div>
+            <div class="info-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:11.5px;">
+              <span style="color:rgba(160,180,200,0.6); font-weight:500;">Region</span>
+              <span style="font-weight:600; color:#e0e6ed;">Ghent, Belgium</span>
+            </div>
+            <div class="info-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:11.5px;">
+              <span style="color:rgba(160,180,200,0.6); font-weight:500;">Theme</span>
+              <span style="font-weight:600; color:#e0e6ed;">Waterway Network</span>
+            </div>
+            <div class="info-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:11.5px;">
+              <span style="color:rgba(160,180,200,0.6); font-weight:500;">Source</span>
+              <span style="font-weight:600; color:#e0e6ed;">OSM / HOT Export</span>
+            </div>
+            <div class="info-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:11.5px;">
+              <span style="color:rgba(160,180,200,0.6); font-weight:500;">Created</span>
+              <span style="font-weight:600; color:#e0e6ed;">May 2026</span>
+            </div>
+            <div class="info-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:11.5px;">
+              <span style="color:rgba(160,180,200,0.6); font-weight:500;">CRS</span>
+              <span style="font-weight:600; color:#e0e6ed;">EPSG:4326</span>
+            </div>
+
+            <div style="height:1px; background:rgba(77,166,255,0.1); margin:8px 0;"></div>
+
+            <div class="links" style="display:flex; flex-wrap:wrap; gap:6px;">
+              <a href="https://openstreetmap.org" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:4px; padding:5px 10px; background:rgba(77,166,255,0.08); border:1px solid rgba(77,166,255,0.15); border-radius:6px; color:#4da6ff; text-decoration:none; font-size:10.5px; font-weight:500; transition:all 0.2s;">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                OSM
+              </a>
+              <a href="https://export.hotosm.org" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:4px; padding:5px 10px; background:rgba(77,166,255,0.08); border:1px solid rgba(77,166,255,0.15); border-radius:6px; color:#4da6ff; text-decoration:none; font-size:10.5px; font-weight:500; transition:all 0.2s;">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                HOT Export
+              </a>
+              <a href="https://leafletjs.com" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:4px; padding:5px 10px; background:rgba(77,166,255,0.08); border:1px solid rgba(77,166,255,0.15); border-radius:6px; color:#4da6ff; text-decoration:none; font-size:10.5px; font-weight:500; transition:all 0.2s;">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                Leaflet.js
+              </a>
+            </div>
+          </div>
+          
+          <!-- Kolom Kanan: Statistik Odometer & Bar Panjang -->
+          <div class="info-grid-col-right">
+            <div class="total-len-card" style="background:rgba(77,166,255,0.06); border:1px solid rgba(77,166,255,0.1); border-radius:8px; padding:8px; text-align:center; margin-bottom:8px;">
+              <div class="total-len-num" id="statTotalLength" style="font-size:18px; font-weight:700; color:#4da6ff;">–</div>
+              <div class="total-len-unit" style="font-size:9px; font-weight:500; color:rgba(160, 180, 200, 0.5); text-transform:uppercase; margin-top:2px;">Total Length (km)</div>
+            </div>
+
+            <div class="stats-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+              <div class="stat-card" style="background:rgba(77,166,255,0.06); border:1px solid rgba(77,166,255,0.1); border-radius:8px; padding:6px; text-align:center;">
+                <div class="stat-number" id="statFeatures" style="font-size:15px; font-weight:700; color:#4da6ff;">–</div>
+                <div class="stat-label" style="font-size:8.5px; font-weight:500; color:rgba(160,180,200,0.5); text-transform:uppercase; margin-top:2px;">Features</div>
+              </div>
+              <div class="stat-card" style="background:rgba(77,166,255,0.06); border:1px solid rgba(77,166,255,0.1); border-radius:8px; padding:6px; text-align:center;">
+                <div class="stat-number" id="statTypes" style="font-size:15px; font-weight:700; color:#4da6ff;">–</div>
+                <div class="stat-label" style="font-size:8.5px; font-weight:500; color:rgba(160,180,200,0.5); text-transform:uppercase; margin-top:2px;">Types</div>
+              </div>
+            </div>
+
+            <div style="height:1px; background:rgba(77,166,255,0.06); margin:8px 0;"></div>
+            <div class="length-stats" id="lengthStats" style="margin-bottom: 0;">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Tab 2: Attribute Table -->
+      <div class="bs-pane" id="bsPaneTable">
+        <div class="attr-table-hdr" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:10px;">
+          <div class="at-title" style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:rgba(160,180,200,0.6); display:flex; align-items:center; gap:7px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+            Waterways Registry
+          </div>
+          <span class="at-count" id="attrCount" style="font-size:11px; color:rgba(160,180,200,0.5);"></span>
+          <div class="at-actions" style="display:flex; gap:6px;">
+            <button class="at-btn" id="exportGeoJSONBtn" title="Export as GeoJSON">📥 GeoJSON</button>
+            <button class="at-btn" id="exportCSVBtn" title="Export as CSV">📊 CSV</button>
+            <button class="at-btn print" id="printMapBtn" title="Print map">🖨️ Print</button>
+          </div>
+        </div>
+        <div class="attr-table-body" id="attrTableBody" style="width:100%; overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+            <thead>
+              <tr style="border-bottom:1px solid rgba(77,166,255,0.15);">
+                <th data-sort="name" style="padding:10px; text-align:left; color:rgba(160,180,200,0.6); font-weight:600; cursor:pointer; user-select:none;">Name <span class="sa"></span></th>
+                <th data-sort="type" style="padding:10px; text-align:left; color:rgba(160,180,200,0.6); font-weight:600; cursor:pointer; user-select:none;">Type <span class="sa"></span></th>
+                <th data-sort="length" style="padding:10px; text-align:left; color:rgba(160,180,200,0.6); font-weight:600; cursor:pointer; user-select:none;">Length (km) <span class="sa"></span></th>
+                <th data-sort="osm_id" style="padding:10px; text-align:left; color:rgba(160,180,200,0.6); font-weight:600; cursor:pointer; user-select:none;">OSM ID <span class="sa"></span></th>
+              </tr>
+            </thead>
+            <tbody id="attrTableTbody" style="color:#e0e6ed;"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating FAB Buttons -->
+  <button class="fab-info" id="fabInfo" aria-label="Dataset Info" title="Dataset Info">ℹ</button>
+  <button class="fab-table" id="fabTable" aria-label="Attribute Table" title="Attribute Table">🗃</button>
+
+  <!-- Coordinate Display -->
+  <div class="coords-display" id="coordsDisplay">Lat: –  ·  Lng: –</div>
+
+  <!-- Measurement Help Bar -->
+  <div class="measure-help-bar" id="measureHelpBar">
+    <span class="mh-item">📏 <strong>Measure Mode Active</strong></span>
+    <span class="mh-sep"></span>
+    <span class="mh-item"><kbd>Click</kbd> Add point</span>
+    <span class="mh-sep"></span>
+    <span class="mh-item"><kbd>Backspace</kbd> Undo last point</span>
+    <span class="mh-sep"></span>
+    <span class="mh-item"><kbd>Dbl-Click</kbd> Finish</span>
+    <span class="mh-sep"></span>
+    <span class="mh-item"><kbd>Esc</kbd> Cancel</span>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <!-- Leaflet Fullscreen -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/3.0.2/Control.FullScreen.min.js"></script>
+  <!-- Leaflet Heat (Density Heatmap) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+  <!-- Leaflet MarkerCluster (Label Clustering) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+
+  <script>
+    // ============================================================
+    //  LOADING PROGRESS SIMULATION
+    // ============================================================
+    var loadingProg = 0;
+    var loadProgInterval = setInterval(function() {
+      loadingProg += 0.012 + Math.random() * 0.02;
+      if (loadingProg > 0.7) loadingProg = Math.min(loadingProg, 0.72);
+      updateLoadingBar(loadingProg);
+    }, 130);
+
+    function updateLoadingBar(p) {
+      var bar = document.getElementById('loadingProgress');
+      var pct = document.getElementById('loadingPercent');
+      var waves = document.getElementById('loadingWaves');
+      if (bar) bar.style.width = Math.round(p * 100) + '%';
+      if (pct) pct.textContent = Math.round(p * 100) + '%';
+      if (waves) waves.style.transform = 'translateY(' + (100 - p * 95) + '%)';
+    }
+
+    // ============================================================
+    //  INITIALIZATION
+    // ============================================================
+    const map = L.map('map', {
+      center: [51.0544, 3.7174],
+      zoom: 13,
+      zoomControl: true,
+      fullscreenControl: true,
+      fullscreenControlOptions: { position: 'topleft' }
+    });
+
+    // ============================================================
+    //  BASEMAP LAYERS
+    // ============================================================
+    const basemaps = {
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      }),
+      cartoDark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 20
+      }),
+      cartoLight: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 20
+      }),
+      satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19
+      })
+    };
+
+    // Set default basemap
+    basemaps.osm.addTo(map);
+    let currentBasemapKey = 'osm';
+
+    // ============================================================
+    //  WIKIPEDIA CACHE
+    // ============================================================
+    const wikiCache = {};
+
+    function fetchWikipediaInfo(name, popupId) {
+      if (!name || name === 'Unnamed Waterway') {
+        const el = document.getElementById(popupId);
+        if (el) el.innerHTML = '<span class="popup-wiki-none">No Wikipedia article available</span>';
+        return;
+      }
+
+      // Check cache first
+      if (wikiCache[name] !== undefined) {
+        renderWikiResult(wikiCache[name], popupId, name);
+        return;
+      }
+
+      // Search Wikipedia for the waterway + Ghent
+      const searchQuery = encodeURIComponent(name + ' Ghent waterway');
+      const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${searchQuery}&format=json&origin=*&srlimit=1`;
+
+      fetch(apiUrl)
+        .then(r => r.json())
+        .then(data => {
+          if (data.query && data.query.search && data.query.search.length > 0) {
+            const pageTitle = data.query.search[0].title;
+            const pageId = data.query.search[0].pageid;
+            // Now get the extract
+            const extractUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageId}&prop=extracts&exintro=1&explaintext=1&exsentences=3&format=json&origin=*`;
+            return fetch(extractUrl).then(r => r.json()).then(eData => {
+              const page = eData.query.pages[pageId];
+              const result = {
+                title: pageTitle,
+                extract: page.extract || '',
+                url: `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle)}`
+              };
+              wikiCache[name] = result;
+              renderWikiResult(result, popupId, name);
+            });
+          } else {
+            // Try searching just the name
+            const fallbackUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(name)}&format=json&origin=*&srlimit=1`;
+            return fetch(fallbackUrl).then(r => r.json()).then(data2 => {
+              if (data2.query && data2.query.search && data2.query.search.length > 0) {
+                const pageTitle = data2.query.search[0].title;
+                const pageId = data2.query.search[0].pageid;
+                const extractUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageId}&prop=extracts&exintro=1&explaintext=1&exsentences=3&format=json&origin=*`;
+                return fetch(extractUrl).then(r => r.json()).then(eData => {
+                  const page = eData.query.pages[pageId];
+                  const result = {
+                    title: pageTitle,
+                    extract: page.extract || '',
+                    url: `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle)}`
+                  };
+                  wikiCache[name] = result;
+                  renderWikiResult(result, popupId, name);
+                });
+              } else {
+                wikiCache[name] = null;
+                renderWikiResult(null, popupId, name);
+              }
+            });
+          }
+        })
+        .catch(() => {
+          wikiCache[name] = null;
+          renderWikiResult(null, popupId, name);
+        });
+    }
+
+    function renderWikiResult(result, popupId, name) {
+      const el = document.getElementById(popupId);
+      if (!el) return;
+
+      if (result && result.extract) {
+        el.innerHTML = `
+          <div class="popup-wiki-extract">${result.extract}</div>
+          <a class="popup-wiki-link" href="${result.url}" target="_blank" rel="noopener">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Read on Wikipedia
+          </a>
+        `;
+      } else {
+        // Provide a search link even if no article found
+        const searchUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`;
+        el.innerHTML = `
+          <span class="popup-wiki-none">No direct article found</span>
+          <a class="popup-wiki-link" href="${searchUrl}" target="_blank" rel="noopener" style="margin-left: 6px;">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Search Wikipedia
+          </a>
+        `;
+      }
+    }
+
+    // ============================================================
+    //  STYLING FUNCTION
+    // ============================================================
+    // Color palettes: normal (light basemap) vs bright (dark basemap)
+    const waterwayColorPalettes = {
+      light: { canal: '#1f77b4', river: '#0d47a1', stream: '#4da6ff' },
+      dark:  { canal: '#3bb5f0', river: '#4faaef', stream: '#81d4fa' }
+    };
+
+    function isDarkBasemap() {
+      return ['cartoDark', 'satellite'].includes(currentBasemapKey);
+    }
+
+    function getWaterwayStyle(feature) {
+      const waterway = feature.properties.waterway;
+      const palette = isDarkBasemap() ? waterwayColorPalettes.dark : waterwayColorPalettes.light;
+
+      let color = palette.stream;
+      if (waterway === 'canal') color = palette.canal;
+      if (waterway === 'river') color = palette.river;
+
+      return {
+        color: color,
+        weight: waterway === 'stream' ? 2.5 : 3.5,
+        opacity: 0.92,
+        lineCap: 'round',
+        lineJoin: 'round'
+      };
+    }
+
+    function getHighlightStyle(feature) {
+      const isDark = isDarkBasemap();
+      const color = isDark ? '#00f0ff' : '#ff5500';
+      return {
+        color: color,
+        weight: 6,
+        opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round',
+        className: 'search-highlight-path'
+      };
+    }
+
+    // ============================================================
+    //  CALCULATE FEATURE LENGTH (Geodesic)
+    // ============================================================
+    function calculateFeatureLength(feature) {
+      let length = 0;
+      const coords = feature.geometry.coordinates;
+      if (feature.geometry.type === 'LineString') {
+        for (let i = 1; i < coords.length; i++) {
+          length += L.latLng(coords[i-1][1], coords[i-1][0]).distanceTo(L.latLng(coords[i][1], coords[i][0]));
+        }
+      } else if (feature.geometry.type === 'MultiLineString') {
+        coords.forEach(line => {
+          for (let i = 1; i < line.length; i++) {
+            length += L.latLng(line[i-1][1], line[i-1][0]).distanceTo(L.latLng(line[i][1], line[i][0]));
+          }
+        });
+      }
+      return length; // meters
+    }
+
+    // ============================================================
+    //  POPUP & TOOLTIP
+    // ============================================================
+    let popupCounter = 0;
+
+    function onEachFeature(feature, layer) {
+      const props = feature.properties;
+      const waterwayType = props.waterway || 'unknown';
+      const name = props.name || 'Unnamed Waterway';
+      const typeClass = ['canal', 'river', 'stream'].includes(waterwayType) ? waterwayType : 'stream';
+      const wikiId = 'wiki-' + (++popupCounter);
+
+      const popupContent = `
+        <div class="popup-content">
+          <div class="popup-header">
+            <div class="popup-icon ${typeClass}">
+              ${waterwayType === 'river' ? '🏞️' : waterwayType === 'canal' ? '🚢' : '💧'}
+            </div>
+            <div class="popup-name">${name}</div>
+          </div>
+          <table class="popup-table">
+            <tr>
+              <td>Type</td>
+              <td><span class="popup-type-badge ${typeClass}">${waterwayType}</span></td>
+            </tr>
+            ${props.osm_id ? `<tr><td>OSM ID</td><td>${props.osm_id}</td></tr>` : ''}
+            ${props.width ? `<tr><td>Width</td><td>${props.width} m</td></tr>` : ''}
+            <tr><td>Length</td><td>${(calculateFeatureLength(feature) / 1000).toFixed(2)} km</td></tr>
+          </table>
+          <div class="popup-wiki">
+            <div class="popup-wiki-title">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              Wikipedia
+            </div>
+            <div id="${wikiId}">
+              <span class="popup-wiki-loading">Loading Wikipedia info…</span>
+            </div>
+          </div>
+          <div class="popup-footer">
+            <span class="popup-source">Source: OpenStreetMap</span>
+            <button class="popup-zoom-btn" onclick="zoomToFeature(${JSON.stringify(feature.geometry.coordinates).replace(/"/g, '&quot;')}, '${feature.geometry.type}')">
+              ⊕ Center
+            </button>
+          </div>
+        </div>
+      `;
+
+      layer.bindPopup(popupContent, { maxWidth: 340, closeButton: true });
+
+      // Fetch Wikipedia info when popup opens
+      layer.on('popupopen', function () {
+        fetchWikipediaInfo(props.name, wikiId);
+      });
+
+      // Tooltip on hover (lightweight, non-permanent)
+      layer.bindTooltip(name, {
+        permanent: false,
+        direction: 'top',
+        className: 'waterway-tooltip',
+        offset: [0, -8],
+        sticky: true
+      });
+
+      // Hover highlight effect — enhanced with cyan glow for visibility
+      layer.on('mouseover', function () {
+        this.setStyle({
+          weight: (this.options.weight || 3) + 3,
+          opacity: 1,
+          color: '#00e5ff'
+        });
+        this.bringToFront();
+      });
+      layer.on('mouseout', function () {
+        if (waterwaysLayer) {
+          waterwaysLayer.resetStyle(this);
+        }
+      });
+    }
+
+    // ============================================================
+    //  ZOOM TO FEATURE FUNCTION
+    // ============================================================
+    function zoomToFeature(coords, geomType) {
+      let bounds;
+      if (geomType === 'MultiLineString') {
+        const allCoords = coords.flat();
+        bounds = L.latLngBounds(allCoords.map(c => [c[1], c[0]]));
+      } else {
+        bounds = L.latLngBounds(coords.map(c => [c[1], c[0]]));
+      }
+      map.flyToBounds(bounds, { padding: [80, 80], maxZoom: 16, duration: 1.2 });
+    }
+
+    // ============================================================
+    //  LOAD GEOJSON DATA
+    // ============================================================
+    let waterwaysLayer = null;
+    let geojsonData = null;
+    let heatmapLayer = null;
+    let labelClusterGroup = null;
+    let allFeatureNames = []; // for autocomplete
+
+    fetch('./data/ghent_waterways.geojson')
+      .then(response => {
+        if (!response.ok) throw new Error('GeoJSON file not found');
+        return response.json();
+      })
+      .then(data => {
+        geojsonData = data;
+
+        waterwaysLayer = L.geoJSON(data, {
+          style: getWaterwayStyle,
+          onEachFeature: onEachFeature
+        }).addTo(map);
+
+        // Fit map to data bounds
+        const bounds = waterwaysLayer.getBounds();
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, { padding: [50, 50] });
+        }
+
+        // Build autocomplete name index (unique names only)
+        const nameSet = new Map();
+        data.features.forEach(f => {
+          if (f.properties.name) {
+            const key = f.properties.name.toLowerCase();
+            if (!nameSet.has(key)) {
+              nameSet.set(key, {
+                name: f.properties.name,
+                type: f.properties.waterway || 'unknown',
+                feature: f
+              });
+            }
+          }
+        });
+        allFeatureNames = Array.from(nameSet.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+        // Build heatmap data points
+        buildHeatmapData(data);
+
+        // Build clustered labels
+        buildClusteredLabels(data);
+
+        // Update sidebar stats
+        updateStats(data);
+
+        // Complete loading animation
+        clearInterval(loadProgInterval);
+        updateLoadingBar(1);
+        setTimeout(function() {
+          var overlay = document.getElementById('loadingOverlay');
+          overlay.classList.add('fade-out');
+          setTimeout(function() { if (overlay.parentNode) overlay.remove(); }, 800);
+        }, 700);
+      })
+      .catch(error => {
+        console.error('Error loading GeoJSON:', error);
+        showToast('Failed to load waterway data. Check console for details.', 'error');
+        const overlay = document.getElementById('loadingOverlay');
+        overlay.classList.add('fade-out');
+        setTimeout(() => overlay.remove(), 600);
+      });
+
+    // ============================================================
+    //  HEATMAP / DENSITY
+    // ============================================================
+    function buildHeatmapData(data) {
+      const heatPoints = [];
+      data.features.forEach(f => {
+        const coords = f.geometry.coordinates;
+        if (f.geometry.type === 'LineString') {
+          coords.forEach(c => {
+            heatPoints.push([c[1], c[0], 0.5]);
+          });
+        } else if (f.geometry.type === 'MultiLineString') {
+          coords.forEach(line => {
+            line.forEach(c => {
+              heatPoints.push([c[1], c[0], 0.5]);
+            });
+          });
+        }
+      });
+
+      heatmapLayer = L.heatLayer(heatPoints, {
+        radius: 18,
+        blur: 20,
+        maxZoom: 15,
+        max: 1.0,
+        gradient: {
+          0.0: 'blue',
+          0.25: 'cyan',
+          0.5: 'lime',
+          0.75: 'yellow',
+          1.0: 'red'
+        }
+      });
+    }
+
+    // Heatmap toggle
+    document.getElementById('heatmapToggle').addEventListener('change', (e) => {
+      const legendHeat = document.getElementById('legendHeat');
+      if (e.target.checked) {
+        if (heatmapLayer) {
+          heatmapLayer.addTo(map);
+          legendHeat.style.display = 'block';
+        }
+      } else {
+        if (heatmapLayer && map.hasLayer(heatmapLayer)) {
+          map.removeLayer(heatmapLayer);
+          legendHeat.style.display = 'none';
+        }
+      }
+    });
+
+    // ============================================================
+    //  UPDATE STATISTICS
+    // ============================================================
+    let featureDataList = []; // global: [{name, type, lengthM, lengthKm, osmId, feature}, ...]
+
+    // Global max lengths for dynamic statistics
+    let maxLengths = { canal: 0, river: 0, stream: 0 };
+
+    function calculateLiveStats() {
+      if (!featureDataList || featureDataList.length === 0) return;
+
+      let visibleCanalLength = 0;
+      let visibleRiverLength = 0;
+      let visibleStreamLength = 0;
+      
+      let visibleCanalCount = 0;
+      let visibleRiverCount = 0;
+      let visibleStreamCount = 0;
+
+      featureDataList.forEach(item => {
+        const type = item.type;
+        const isVisible = activeTypeFilters[type] !== false;
+        
+        if (isVisible) {
+          if (type === 'canal') {
+            visibleCanalLength += item.lengthM;
+            visibleCanalCount++;
+          } else if (type === 'river') {
+            visibleRiverLength += item.lengthM;
+            visibleRiverCount++;
+          } else if (type === 'stream') {
+            visibleStreamLength += item.lengthM;
+            visibleStreamCount++;
+          }
+        }
+      });
+
+      const totalVisibleLength = visibleCanalLength + visibleRiverLength + visibleStreamLength;
+      const totalVisibleCount = visibleCanalCount + visibleRiverCount + visibleStreamCount;
+
+      // Update sidebar summary cards
+      const lenEl = document.getElementById('sbTotalLength');
+      const featEl = document.getElementById('sbActiveFeatures');
+      if (lenEl) lenEl.textContent = (totalVisibleLength / 1000).toFixed(1) + ' km';
+      if (featEl) featEl.textContent = totalVisibleCount;
+
+      // Update progress fills
+      const canalPct = maxLengths.canal > 0 ? (visibleCanalLength / maxLengths.canal) * 100 : 0;
+      const riverPct = maxLengths.river > 0 ? (visibleRiverLength / maxLengths.river) * 100 : 0;
+      const streamPct = maxLengths.stream > 0 ? (visibleStreamLength / maxLengths.stream) * 100 : 0;
+
+      const barCanal = document.getElementById('sbBarFillCanal');
+      const barRiver = document.getElementById('sbBarFillRiver');
+      const barStream = document.getElementById('sbBarFillStream');
+      
+      if (barCanal) barCanal.style.width = canalPct + '%';
+      if (barRiver) barRiver.style.width = riverPct + '%';
+      if (barStream) barStream.style.width = streamPct + '%';
+
+      // Update text values
+      const valCanal = document.getElementById('sbValCanal');
+      const valRiver = document.getElementById('sbValRiver');
+      const valStream = document.getElementById('sbValStream');
+      
+      if (valCanal) valCanal.textContent = (visibleCanalLength / 1000).toFixed(1) + ' km (' + visibleCanalCount + ')';
+      if (valRiver) valRiver.textContent = (visibleRiverLength / 1000).toFixed(1) + ' km (' + visibleRiverCount + ')';
+      if (valStream) valStream.textContent = (visibleStreamLength / 1000).toFixed(1) + ' km (' + visibleStreamCount + ')';
+    }
+
+    function updateStats(data) {
+      const featureCount = data.features.length;
+      const types = new Set(data.features.map(f => f.properties.waterway).filter(Boolean));
+
+      animateCounter(document.getElementById('statFeatures'), featureCount, 1200, 0);
+      animateCounter(document.getElementById('statTypes'), types.size, 800, 0);
+
+      // Calculate lengths per type
+      const lengthByType = {};
+      let totalLength = 0;
+      featureDataList = [];
+
+      data.features.forEach(f => {
+        const len = calculateFeatureLength(f);
+        const type = f.properties.waterway || 'unknown';
+        lengthByType[type] = (lengthByType[type] || 0) + len;
+        totalLength += len;
+        featureDataList.push({
+          name: f.properties.name || 'Unnamed',
+          type: type,
+          lengthM: len,
+          lengthKm: (len / 1000).toFixed(2),
+          osmId: f.properties.osm_id || '–',
+          feature: f
+        });
+      });
+
+      // Save global maxLengths
+      maxLengths.canal = lengthByType.canal || 1;
+      maxLengths.river = lengthByType.river || 1;
+      maxLengths.stream = lengthByType.stream || 1;
+
+      // Update total length display
+      animateCounter(document.getElementById('statTotalLength'), totalLength / 1000, 1500, 1);
+
+      // Update per-type length stats
+      const typeColors = { river: '#0d47a1', canal: '#1f77b4', stream: '#4da6ff' };
+      const statsEl = document.getElementById('lengthStats');
+      let statsHtml = '';
+      Object.keys(lengthByType).sort().forEach(type => {
+        const km = (lengthByType[type] / 1000).toFixed(1);
+        const color = typeColors[type] || '#4da6ff';
+        statsHtml += `<div class="ls-row">
+          <div class="ls-color" style="background:${color};box-shadow:0 0 6px ${color}44;"></div>
+          <span class="ls-name">${type}</span>
+          <span class="ls-val">${km} km</span>
+        </div>`;
+      });
+      statsEl.innerHTML = statsHtml;
+
+      // Build attribute table
+      buildAttrTable();
+
+      // Recalculate dynamic statistics
+      calculateLiveStats();
+    }
+
+    // ============================================================
+    //  LAYER TOGGLE
+    // ============================================================
+    document.getElementById('waterwaysToggle').addEventListener('change', (e) => {
+      if (waterwaysLayer) {
+        if (e.target.checked) {
+          map.addLayer(waterwaysLayer);
+        } else {
+          map.removeLayer(waterwaysLayer);
+        }
+      }
+    });
+
+    // Labels toggle (clustered labels on/off)
+    let labelsVisible = true;
+    document.getElementById('labelsToggle').addEventListener('change', (e) => {
+      labelsVisible = e.target.checked;
+      if (labelClusterGroup) {
+        if (labelsVisible) {
+          map.addLayer(labelClusterGroup);
+        } else {
+          map.removeLayer(labelClusterGroup);
+        }
+      }
+    });
+
+    // ============================================================
+    //  CLUSTERED LABELS
+    // ============================================================
+    function getLineMidpoint(coords) {
+      // Get the midpoint of a LineString for label placement
+      if (!coords || coords.length === 0) return null;
+      const midIdx = Math.floor(coords.length / 2);
+      return [coords[midIdx][1], coords[midIdx][0]]; // [lat, lng]
+    }
+
+    function buildClusteredLabels(data) {
+      labelClusterGroup = L.markerClusterGroup({
+        maxClusterRadius: 45,
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false,
+        zoomToBoundsOnClick: true,
+        disableClusteringAtZoom: 16,
+        animate: true,
+        animateAddingMarkers: false,
+        iconCreateFunction: function (cluster) {
+          const childCount = cluster.getChildCount();
+          let sizeClass = 'marker-cluster-small';
+          if (childCount >= 20) sizeClass = 'marker-cluster-large';
+          else if (childCount >= 8) sizeClass = 'marker-cluster-medium';
+          return L.divIcon({
+            html: '<div>' + childCount + '</div>',
+            className: sizeClass,
+            iconSize: L.point(40, 40)
+          });
+        }
+      });
+
+      // Track which names we've already placed labels for (deduplicate)
+      const labeledNames = new Set();
+
+      data.features.forEach(feature => {
+        const name = feature.properties.name;
+        if (!name) return; // skip unnamed waterways
+
+        // Deduplicate: only one label per unique name
+        const nameKey = name.toLowerCase();
+        if (labeledNames.has(nameKey)) return;
+        labeledNames.add(nameKey);
+
+        const waterwayType = feature.properties.waterway || 'stream';
+        const typeClass = ['canal', 'river', 'stream'].includes(waterwayType) ? waterwayType : 'stream';
+
+        let midpoint = null;
+        if (feature.geometry.type === 'LineString') {
+          midpoint = getLineMidpoint(feature.geometry.coordinates);
+        } else if (feature.geometry.type === 'MultiLineString') {
+          // Use the longest segment
+          let longestLine = feature.geometry.coordinates[0];
+          feature.geometry.coordinates.forEach(line => {
+            if (line.length > longestLine.length) longestLine = line;
+          });
+          midpoint = getLineMidpoint(longestLine);
+        }
+
+        if (!midpoint) return;
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="marker-cluster-label ${typeClass}">${name}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+
+        const marker = L.marker(midpoint, {
+          icon: icon,
+          interactive: true,
+          keyboard: false
+        });
+
+        // Click on label → zoom to that waterway
+        marker.on('click', function () {
+          // Find and zoom to matching feature + flash highlight
+          if (waterwaysLayer) {
+            waterwaysLayer.eachLayer(layer => {
+              if (layer.feature &&
+                  layer.feature.properties.name &&
+                  layer.feature.properties.name.toLowerCase() === nameKey) {
+                const b = layer.getBounds();
+                map.flyToBounds(b, { padding: [80, 80], maxZoom: 16, duration: 1 });
+                flashHighlightLayer(layer.feature);
+                layer.openPopup();
+              }
+            });
+          }
+        });
+
+        labelClusterGroup.addLayer(marker);
+      });
+
+      map.addLayer(labelClusterGroup);
+    }
+
+    // ============================================================
+    //  RIGHT SIDEBAR COLLAPSE
+    // ============================================================
+    const rightSidebar = document.getElementById('rightSidebar');
+    const sidebarCollapseBtn = document.getElementById('sidebarCollapseBtn');
+    const legendCheckbox = document.getElementById('legendToggle');
+    const legendSection = document.getElementById('legendSection');
+    let sidebarCollapsed = window.innerWidth < 1200;
+
+    function setRightSidebar(collapsed) {
+      sidebarCollapsed = collapsed;
+      if (collapsed) {
+        rightSidebar.classList.add('collapsed');
+        sidebarCollapseBtn.textContent = '›';
+        document.body.classList.add('sidebar-collapsed');
+      } else {
+        rightSidebar.classList.remove('collapsed');
+        sidebarCollapseBtn.textContent = '‹';
+        document.body.classList.remove('sidebar-collapsed');
+      }
+      setTimeout(() => { map.invalidateSize(); }, 350);
+    }
+
+    setRightSidebar(sidebarCollapsed);
+
+    sidebarCollapseBtn.addEventListener('click', () => setRightSidebar(!sidebarCollapsed));
+    window.addEventListener('resize', () => {
+      if (window.innerWidth < 1200 && !sidebarCollapsed) {
+        setRightSidebar(true);
+      }
+    });
+
+    legendCheckbox.addEventListener('change', (e) => {
+      legendSection.style.display = e.target.checked ? '' : 'none';
+    });
+
+    // ============================================================
+    //  BASEMAP SWITCHER
+    // ============================================================
+    function changeBasemap(key) {
+      // Remove current basemap
+      if (basemaps[currentBasemapKey]) {
+        map.removeLayer(basemaps[currentBasemapKey]);
+      }
+      currentBasemapKey = key;
+      basemaps[currentBasemapKey].addTo(map);
+
+      // Toggle halo class for dark/light basemaps
+      const mapEl = document.getElementById('map');
+      if (isDarkBasemap()) {
+        mapEl.classList.add('basemap-dark');
+        mapEl.classList.remove('basemap-light');
+      } else {
+        mapEl.classList.add('basemap-light');
+        mapEl.classList.remove('basemap-dark');
+      }
+
+      // Re-style waterways for optimal contrast on new basemap
+      if (waterwaysLayer) {
+        waterwaysLayer.setStyle(getWaterwayStyle);
+      }
+
+      // Ensure waterways layer stays on top
+      if (waterwaysLayer && map.hasLayer(waterwaysLayer)) {
+        waterwaysLayer.bringToFront();
+      }
+
+      // Update active basemap tile visual state
+      document.querySelectorAll('.basemap-tile').forEach(tile => {
+        tile.classList.toggle('active', tile.dataset.value === key);
+      });
+    }
+
+    // Bind basemap tile clicks
+    document.querySelectorAll('.basemap-tile').forEach(tile => {
+      tile.addEventListener('click', function() {
+        changeBasemap(this.dataset.value);
+      });
+    });
+
+    // ============================================================
+    //  SIDEBAR ACCORDION CONTROLLER
+    // ============================================================
+    document.querySelectorAll('.rs-card-header').forEach(header => {
+      header.addEventListener('click', function() {
+        const card = this.closest('.rs-card');
+        card.classList.toggle('collapsed');
+      });
+    });
+
+    // ============================================================
+    //  LANDMARK QUICK TOUR TELEPORTER
+    // ============================================================
+    function zoomToWaterwayByName(name) {
+      if (!waterwaysLayer) return;
+      let found = false;
+      waterwaysLayer.eachLayer(layer => {
+        if (!found && layer.feature && layer.feature.properties.name &&
+            layer.feature.properties.name.toLowerCase().includes(name.toLowerCase())) {
+          const bounds = layer.getBounds();
+          map.flyToBounds(bounds, { padding: [80, 80], maxZoom: 16, duration: 1.2 });
+          flashHighlightLayer(layer.feature);
+          
+          // Smoothly open popup after fly animation finishes
+          map.once('moveend', () => {
+            setTimeout(() => {
+              layer.openPopup();
+            }, 150);
+          });
+          
+          showToast(`⛵ Teleported to ${layer.feature.properties.name}!`, 'success');
+          found = true;
+        }
+      });
+      if (!found) {
+        showToast(`Waterway "${name}" is currently filtered out or not found`, 'error');
+      }
+    }
+
+    // ============================================================
+    //  AUTOCOMPLETE / LIVE SEARCH
+    // ============================================================
+    const searchInput = document.getElementById('searchInput');
+    const autocompleteDropdown = document.getElementById('autocompleteDropdown');
+    let activeAcIndex = -1;
+
+    searchInput.addEventListener('input', function () {
+      const query = this.value.trim().toLowerCase();
+      activeAcIndex = -1;
+
+      // Toggle clear button visibility dynamically
+      const clearBtn = document.getElementById('clearBtn');
+      if (query.length > 0) {
+        clearBtn.classList.add('visible');
+      } else {
+        clearBtn.classList.remove('visible');
+      }
+
+      if (query.length === 0) {
+        autocompleteDropdown.classList.remove('visible');
+        autocompleteDropdown.innerHTML = '';
+        // If there was a previous search, clear it
+        if (filteredLayer) {
+          clearSearch();
+        }
+        return;
+      }
+
+      // Filter matching names
+      const matches = allFeatureNames.filter(item =>
+        item.name.toLowerCase().includes(query)
+      );
+
+      if (matches.length === 0) {
+        autocompleteDropdown.innerHTML = '<div class="autocomplete-count">No matching waterways</div>';
+        autocompleteDropdown.classList.add('visible');
+        return;
+      }
+
+      // Show max 12 items
+      const displayItems = matches.slice(0, 12);
+      let html = '';
+
+      displayItems.forEach((item, idx) => {
+        const typeClass = ['canal', 'river', 'stream'].includes(item.type) ? item.type : 'stream';
+        const icon = item.type === 'river' ? '🏞️' : item.type === 'canal' ? '🚢' : '💧';
+
+        // Highlight matching text
+        const nameHtml = highlightMatch(item.name, query);
+
+        html += `<div class="autocomplete-item" data-index="${idx}" data-name="${item.name.replace(/"/g, '&quot;')}">
+          <span class="ac-icon ${typeClass}">${icon}</span>
+          <span class="ac-name">${nameHtml}</span>
+          <span class="ac-type">${item.type}</span>
+        </div>`;
+      });
+
+      if (matches.length > 12) {
+        html += `<div class="autocomplete-count">… and ${matches.length - 12} more results</div>`;
+      } else {
+        html += `<div class="autocomplete-count">${matches.length} result${matches.length !== 1 ? 's' : ''}</div>`;
+      }
+
+      autocompleteDropdown.innerHTML = html;
+      autocompleteDropdown.classList.add('visible');
+
+      // Add click handlers
+      autocompleteDropdown.querySelectorAll('.autocomplete-item').forEach(el => {
+        el.addEventListener('click', function () {
+          const selectedName = this.dataset.name;
+          searchInput.value = selectedName;
+          autocompleteDropdown.classList.remove('visible');
+          performSearch(selectedName.toLowerCase());
+        });
+        el.addEventListener('mouseenter', function () {
+          document.querySelectorAll('.autocomplete-item.active').forEach(a => a.classList.remove('active'));
+          this.classList.add('active');
+          activeAcIndex = parseInt(this.dataset.index);
+        });
+      });
+    });
+
+    // Keyboard navigation for autocomplete
+    searchInput.addEventListener('keydown', function (e) {
+      const items = autocompleteDropdown.querySelectorAll('.autocomplete-item');
+      if (!items.length) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeAcIndex = Math.min(activeAcIndex + 1, items.length - 1);
+        updateActiveItem(items);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeAcIndex = Math.max(activeAcIndex - 1, 0);
+        updateActiveItem(items);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeAcIndex >= 0 && items[activeAcIndex]) {
+          const selectedName = items[activeAcIndex].dataset.name;
+          searchInput.value = selectedName;
+          autocompleteDropdown.classList.remove('visible');
+          performSearch(selectedName.toLowerCase());
+        } else {
+          autocompleteDropdown.classList.remove('visible');
+          searchWaterways();
+        }
+      } else if (e.key === 'Escape') {
+        autocompleteDropdown.classList.remove('visible');
+      }
+    });
+
+    function updateActiveItem(items) {
+      items.forEach((el, i) => {
+        el.classList.toggle('active', i === activeAcIndex);
+      });
+      if (items[activeAcIndex]) {
+        items[activeAcIndex].scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function highlightMatch(text, query) {
+      const lowerText = text.toLowerCase();
+      const idx = lowerText.indexOf(query);
+      if (idx === -1) return text;
+      return text.substring(0, idx) +
+        '<mark>' + text.substring(idx, idx + query.length) + '</mark>' +
+        text.substring(idx + query.length);
+    }
+
+    // Close dropdown on outside click
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrapper')) {
+        autocompleteDropdown.classList.remove('visible');
+      }
+    });
+
+    // ============================================================
+    //  SEARCH & FILTER
+    // ============================================================
+    let filteredLayer = null;
+
+    document.getElementById('searchBtn').addEventListener('click', searchWaterways);
+    document.getElementById('clearBtn').addEventListener('click', clearSearch);
+
+    function performSearch(query) {
+      if (!query || !waterwaysLayer) return;
+
+      // Ensure clear button is visible when searching
+      document.getElementById('clearBtn').classList.add('visible');
+
+      // Remove previous filtered layer
+      if (filteredLayer) {
+        map.removeLayer(filteredLayer);
+        filteredLayer = null;
+      }
+
+      // Filter matching features
+      const filtered = {
+        type: 'FeatureCollection',
+        features: []
+      };
+
+      waterwaysLayer.eachLayer((layer) => {
+        if (layer.feature &&
+            layer.feature.properties.name &&
+            layer.feature.properties.name.toLowerCase().includes(query)) {
+          filtered.features.push(layer.feature);
+        }
+      });
+
+      if (filtered.features.length === 0) {
+        showToast(`No waterways found matching "${query}"`, 'error');
+        return;
+      }
+
+      // Create highlighted layer
+      filteredLayer = L.geoJSON(filtered, {
+        style: getHighlightStyle,
+        onEachFeature: onEachFeature
+      }).addTo(map);
+
+      // Zoom to results
+      const bounds = filteredLayer.getBounds();
+      if (bounds.isValid()) {
+        const isSidebarClosed = document.body.classList.contains('sidebar-collapsed');
+        const paddingRight = isSidebarClosed ? 60 : 340;
+        map.flyToBounds(bounds, {
+          paddingTopLeft: [60, 60],
+          paddingBottomRight: [paddingRight, 60],
+          maxZoom: 15,
+          duration: 1.2
+        });
+
+        // Smoothly open popup on the first matching result after fly animation ends
+        map.once('moveend', () => {
+          let opened = false;
+          filteredLayer.eachLayer((layer) => {
+            if (!opened && layer.openPopup) {
+              setTimeout(() => {
+                layer.openPopup();
+              }, 150);
+              opened = true;
+            }
+          });
+        });
+      }
+ 
+      // Update badge
+      const badge = document.getElementById('searchBadge');
+      badge.textContent = `${filtered.features.length} found`;
+      badge.classList.add('visible');
+ 
+      showToast(`Found ${filtered.features.length} waterway(s) matching "${query}"`, 'success');
+    }
+ 
+    function searchWaterways() {
+      const query = searchInput.value.trim().toLowerCase();
+      autocompleteDropdown.classList.remove('visible');
+      performSearch(query);
+    }
+ 
+    function clearSearch() {
+      searchInput.value = '';
+      autocompleteDropdown.classList.remove('visible');
+      if (filteredLayer) {
+        map.removeLayer(filteredLayer);
+        filteredLayer = null;
+      }
+      const badge = document.getElementById('searchBadge');
+      badge.classList.remove('visible');
+ 
+      // Hide clear button
+      document.getElementById('clearBtn').classList.remove('visible');
+ 
+      // Reset view to full extent
+      if (waterwaysLayer) {
+        const bounds = waterwaysLayer.getBounds();
+        if (bounds.isValid()) {
+          const isSidebarClosed = document.body.classList.contains('sidebar-collapsed');
+          const paddingRight = isSidebarClosed ? 50 : 330;
+          map.flyToBounds(bounds, {
+            paddingTopLeft: [50, 50],
+            paddingBottomRight: [paddingRight, 50],
+            duration: 1
+          });
+        }
+      }
+    }
+
+    // ============================================================
+    //  MEASUREMENT TOOL (Custom, no external CSS needed)
+    // ============================================================
+    let measureMode = false;
+    let measurePoints = [];
+    let measurePolyline = null;
+    let measureMarkers = [];
+    let measureTooltip = null;
+
+    // Create custom measure control
+    const MeasureControl = L.Control.extend({
+      options: { position: 'topleft' },
+      onAdd: function () {
+        const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+        container.style.cssText = 'border: none; box-shadow: 0 4px 16px rgba(0,0,0,0.3); border-radius: 10px;';
+        const btn = L.DomUtil.create('a', '', container);
+        btn.href = '#';
+        btn.title = 'Measure distance';
+        btn.innerHTML = '📏';
+        btn.id = 'measureBtn';
+        btn.style.cssText = `
+          background: rgba(15, 25, 35, 0.92);
+          backdrop-filter: blur(14px);
+          border: 1px solid rgba(77, 166, 255, 0.2);
+          border-radius: 10px;
+          width: 34px;
+          height: 34px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 16px;
+          text-decoration: none;
+          cursor: pointer;
+          line-height: 34px;
+          text-align: center;
+        `;
+
+        L.DomEvent.on(btn, 'click', function (e) {
+          L.DomEvent.preventDefault(e);
+          L.DomEvent.stopPropagation(e);
+          toggleMeasure();
+        });
+
+        return container;
+      }
+    });
+
+    map.addControl(new MeasureControl());
+
+    function toggleMeasure() {
+      measureMode = !measureMode;
+      const btn = document.getElementById('measureBtn');
+      const helpBar = document.getElementById('measureHelpBar');
+
+      if (measureMode) {
+        btn.style.background = 'rgba(77, 166, 255, 0.25)';
+        btn.style.borderColor = 'rgba(77, 166, 255, 0.5)';
+        btn.style.animation = 'pulse-glow 2s infinite';
+        map.getContainer().style.cursor = 'crosshair';
+        helpBar.classList.add('visible');
+        map.on('click', onMeasureClick);
+        map.on('dblclick', onMeasureFinish);
+        map.on('mousemove', onMeasureMouseMove);
+        document.addEventListener('keydown', onMeasureKeydown);
+        map.doubleClickZoom.disable();
+      } else {
+        btn.style.background = 'rgba(15, 25, 35, 0.92)';
+        btn.style.borderColor = 'rgba(77, 166, 255, 0.2)';
+        btn.style.animation = 'none';
+        map.getContainer().style.cursor = '';
+        helpBar.classList.remove('visible');
+        map.off('click', onMeasureClick);
+        map.off('dblclick', onMeasureFinish);
+        map.off('mousemove', onMeasureMouseMove);
+        document.removeEventListener('keydown', onMeasureKeydown);
+        map.doubleClickZoom.enable();
+        clearMeasure();
+      }
+    }
+
+    function onMeasureClick(e) {
+      measurePoints.push(e.latlng);
+
+      // Add marker
+      const marker = L.circleMarker(e.latlng, {
+        radius: 5,
+        color: '#ff6600',
+        fillColor: '#ff6600',
+        fillOpacity: 1,
+        weight: 2
+      }).addTo(map);
+      measureMarkers.push(marker);
+
+      // Update polyline
+      if (measurePolyline) map.removeLayer(measurePolyline);
+      measurePolyline = L.polyline(measurePoints, {
+        color: '#ff6600',
+        weight: 3,
+        dashArray: '8, 6',
+        opacity: 0.9
+      }).addTo(map);
+
+      // Show distance label
+      if (measurePoints.length > 1) {
+        const totalDist = calcTotalDistance(measurePoints);
+        if (measureTooltip) map.removeLayer(measureTooltip);
+        measureTooltip = L.tooltip({
+          permanent: true,
+          direction: 'top',
+          className: 'waterway-tooltip',
+          offset: [0, -12]
+        })
+          .setLatLng(e.latlng)
+          .setContent(`<strong>${formatDistance(totalDist)}</strong>`)
+          .addTo(map);
+      }
+    }
+
+    function onMeasureMouseMove(e) {
+      if (measurePoints.length === 0) return;
+      // Draw dashed line from last point to mouse
+      const previewPoints = [...measurePoints, e.latlng];
+      if (measurePolyline) map.removeLayer(measurePolyline);
+      measurePolyline = L.polyline(previewPoints, {
+        color: '#ff6600',
+        weight: 3,
+        dashArray: '8, 6',
+        opacity: 0.7
+      }).addTo(map);
+    }
+
+    function onMeasureFinish(e) {
+      L.DomEvent.preventDefault(e);
+      if (measurePoints.length > 1) {
+        const totalDist = calcTotalDistance(measurePoints);
+        showToast(`📏 Total distance: ${formatDistance(totalDist)}`, 'success');
+      }
+      // Keep the measurement visible, but exit measure mode
+      measureMode = false;
+      const btn = document.getElementById('measureBtn');
+      const helpBar = document.getElementById('measureHelpBar');
+      btn.style.background = 'rgba(15, 25, 35, 0.92)';
+      btn.style.borderColor = 'rgba(77, 166, 255, 0.2)';
+      btn.style.animation = 'none';
+      map.getContainer().style.cursor = '';
+      helpBar.classList.remove('visible');
+      map.off('click', onMeasureClick);
+      map.off('dblclick', onMeasureFinish);
+      map.off('mousemove', onMeasureMouseMove);
+      document.removeEventListener('keydown', onMeasureKeydown);
+      map.doubleClickZoom.enable();
+
+      // Add a "clear" marker tooltip
+      setTimeout(() => {
+        if (measureTooltip) {
+          const totalDist = calcTotalDistance(measurePoints);
+          measureTooltip.setContent(`<strong>${formatDistance(totalDist)}</strong> <span style="font-size:10px;color:rgba(160,180,200,0.5);cursor:pointer;" onclick="clearMeasure()">✕ clear</span>`);
+        }
+      }, 100);
+    }
+
+    function calcTotalDistance(points) {
+      let total = 0;
+      for (let i = 1; i < points.length; i++) {
+        total += points[i - 1].distanceTo(points[i]);
+      }
+      return total;
+    }
+
+    function formatDistance(meters) {
+      if (meters >= 1000) {
+        return (meters / 1000).toFixed(2) + ' km';
+      }
+      return Math.round(meters) + ' m';
+    }
+
+    function clearMeasure() {
+      measurePoints = [];
+      if (measurePolyline) { map.removeLayer(measurePolyline); measurePolyline = null; }
+      measureMarkers.forEach(m => map.removeLayer(m));
+      measureMarkers = [];
+      if (measureTooltip) { map.removeLayer(measureTooltip); measureTooltip = null; }
+    }
+
+    // ============================================================
+    //  MEASUREMENT KEYBOARD HANDLER (Undo / Cancel)
+    // ============================================================
+    function onMeasureKeydown(e) {
+      if (e.key === 'Escape') {
+        toggleMeasure();
+        return;
+      }
+      if (e.key === 'Backspace' || (e.ctrlKey && e.key === 'z')) {
+        e.preventDefault();
+        if (measurePoints.length > 0) {
+          measurePoints.pop();
+          if (measureMarkers.length > 0) {
+            var lastMarker = measureMarkers.pop();
+            map.removeLayer(lastMarker);
+          }
+          if (measurePolyline) { map.removeLayer(measurePolyline); measurePolyline = null; }
+          if (measureTooltip) { map.removeLayer(measureTooltip); measureTooltip = null; }
+
+          if (measurePoints.length >= 2) {
+            measurePolyline = L.polyline(measurePoints, {
+              color: '#ff6600', weight: 3, dashArray: '8, 6', opacity: 0.9
+            }).addTo(map);
+            var totalDist = calcTotalDistance(measurePoints);
+            measureTooltip = L.tooltip({
+              permanent: true, direction: 'top',
+              className: 'waterway-tooltip', offset: [0, -12]
+            }).setLatLng(measurePoints[measurePoints.length - 1])
+              .setContent('<strong>' + formatDistance(totalDist) + '</strong>')
+              .addTo(map);
+          } else if (measurePoints.length === 1) {
+            // One point remaining — show marker only, no line
+          }
+          showToast('↩ Undo: removed last point (' + measurePoints.length + ' remaining)', 'info');
+        }
+      }
+    }
+
+    // ============================================================
+    //  FLASH HIGHLIGHT FOR SELECTED FEATURES
+    // ============================================================
+    function flashHighlightLayer(targetFeature) {
+      if (!waterwaysLayer || !targetFeature) return;
+      var matchingLayers = [];
+      waterwaysLayer.eachLayer(function (layer) {
+        if (layer.feature === targetFeature) {
+          matchingLayers.push(layer);
+        }
+      });
+      if (matchingLayers.length === 0) return;
+
+      var flashCount = 0;
+      var flashInterval = setInterval(function () {
+        matchingLayers.forEach(function (layer) {
+          if (flashCount % 2 === 0) {
+            layer.setStyle({ color: '#ffd700', weight: 7, opacity: 1 });
+            layer.bringToFront();
+          } else {
+            waterwaysLayer.resetStyle(layer);
+          }
+        });
+        flashCount++;
+        if (flashCount >= 6) {
+          clearInterval(flashInterval);
+          matchingLayers.forEach(function (layer) {
+            waterwaysLayer.resetStyle(layer);
+          });
+        }
+      }, 300);
+    }
+
+    // ============================================================
+    //  BOTTOM SHEET CONTROLLER (Dataset Info & Attribute Table)
+    // ============================================================
+    const bottomSheet = document.getElementById('bottomSheet');
+    const bsOverlay = document.getElementById('bsOverlay');
+    const bsCloseBtn = document.getElementById('bsCloseBtn');
+    const fabInfo = document.getElementById('fabInfo');
+    const fabTable = document.getElementById('fabTable');
+    const tabBtnInfo = document.getElementById('tabBtnInfo');
+    const tabBtnTable = document.getElementById('tabBtnTable');
+    const bsPaneInfo = document.getElementById('bsPaneInfo');
+    const bsPaneTable = document.getElementById('bsPaneTable');
+
+    function openBottomSheet(tab = 'info') {
+      bottomSheet.classList.add('open');
+      bsOverlay.classList.add('active');
+
+      tabBtnInfo.classList.toggle('active', tab === 'info');
+      tabBtnTable.classList.toggle('active', tab === 'table');
+
+      bsPaneInfo.classList.toggle('active', tab === 'info');
+      bsPaneTable.classList.toggle('active', tab === 'table');
+
+      setTimeout(() => { map.invalidateSize(); }, 350);
+    }
+
+    function closeBottomSheet() {
+      bottomSheet.classList.remove('open');
+      bsOverlay.classList.remove('active');
+      setTimeout(() => { map.invalidateSize(); }, 350);
+    }
+
+    // Direct redirects for older function references to ensure backward-compatibility
+    function openSidebar() { openBottomSheet('info'); }
+    function closeSidebar() { closeBottomSheet(); }
+    function openAttrTable() { openBottomSheet('table'); }
+    function closeAttrTable() { closeBottomSheet(); }
+
+    // Bind event listeners
+    fabInfo.addEventListener('click', () => openBottomSheet('info'));
+    fabTable.addEventListener('click', () => openBottomSheet('table'));
+    bsCloseBtn.addEventListener('click', closeBottomSheet);
+    bsOverlay.addEventListener('click', closeBottomSheet);
+
+    tabBtnInfo.addEventListener('click', () => openBottomSheet('info'));
+    tabBtnTable.addEventListener('click', () => openBottomSheet('table'));
+
+    // ============================================================
+    //  TOAST NOTIFICATIONS
+    // ============================================================
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      const msgEl = toast.querySelector('.toast-message');
+      const iconEl = toast.querySelector('.toast-icon');
+
+      if (toastTimer) clearTimeout(toastTimer);
+
+      toast.className = 'toast ' + type;
+      iconEl.textContent = type === 'error' ? '⚠ ' : type === 'success' ? '✓ ' : 'ℹ ';
+      msgEl.textContent = message;
+
+      toast.classList.add('show');
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    // ============================================================
+    //  SCALE BAR
+    // ============================================================
+    L.control.scale({
+      position: 'bottomleft',
+      imperial: false,
+      maxWidth: 150
+    }).addTo(map);
+
+    // ============================================================
+    //  COORDINATE DISPLAY
+    // ============================================================
+    const coordsDisplay = document.getElementById('coordsDisplay');
+    map.on('mousemove', function (e) {
+      coordsDisplay.textContent = 'Lat: ' + e.latlng.lat.toFixed(5) + '  \u00b7  Lng: ' + e.latlng.lng.toFixed(5);
+    });
+    map.on('mouseout', function () {
+      coordsDisplay.textContent = 'Lat: \u2013  \u00b7  Lng: \u2013';
+    });
+
+    // ============================================================
+    //  TYPE FILTER
+    // ============================================================
+    const activeTypeFilters = { canal: true, river: true, stream: true };
+
+    function applyTypeFilters() {
+      if (!waterwaysLayer) return;
+
+      // Show/hide waterway features by type
+      waterwaysLayer.eachLayer(function (layer) {
+        if (!layer.feature) return;
+        const type = layer.feature.properties.waterway;
+        const visible = activeTypeFilters[type] !== false;
+        const el = layer.getElement ? layer.getElement() : layer._path;
+        if (el) el.style.display = visible ? '' : 'none';
+        if (!visible) { layer.closePopup(); layer.closeTooltip(); }
+      });
+
+      // Rebuild clustered labels with filtered data
+      if (geojsonData) {
+        if (labelClusterGroup && map.hasLayer(labelClusterGroup)) {
+          map.removeLayer(labelClusterGroup);
+        }
+        var filteredData = {
+          type: 'FeatureCollection',
+          features: geojsonData.features.filter(function (f) {
+            return activeTypeFilters[f.properties.waterway] !== false;
+          })
+        };
+        buildClusteredLabels(filteredData);
+        if (!labelsVisible && labelClusterGroup) {
+          map.removeLayer(labelClusterGroup);
+        }
+      }
+
+      // Re-apply flow animation if active
+      if (document.getElementById('flowToggle').checked) {
+        waterwaysLayer.eachLayer(function (layer) {
+          var el = layer.getElement ? layer.getElement() : layer._path;
+          if (el && el.style.display !== 'none') {
+            el.classList.add('flow-animated');
+          }
+        });
+      }
+
+      // Update attribute table
+      buildAttrTable();
+
+      // Recalculate dynamic statistics
+      calculateLiveStats();
+    }
+
+    ['filterCanal', 'filterRiver', 'filterStream'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', function () {
+        var type = id.replace('filter', '').toLowerCase();
+        activeTypeFilters[type] = this.checked;
+        applyTypeFilters();
+      });
+    });
+
+    // ============================================================
+    //  FLOW ANIMATION
+    // ============================================================
+    document.getElementById('flowToggle').addEventListener('change', function () {
+      if (!waterwaysLayer) return;
+      var active = this.checked;
+      waterwaysLayer.eachLayer(function (layer) {
+        var el = layer.getElement ? layer.getElement() : layer._path;
+        if (el) {
+          if (active) {
+            el.classList.add('flow-animated');
+          } else {
+            el.classList.remove('flow-animated');
+          }
+        }
+      });
+      if (active) {
+        showToast('\uD83C\uDF0A Flow animation enabled', 'success');
+      }
+    });
+
+    // ============================================================
+    //  ATTRIBUTE TABLE
+    // ============================================================
+    var attrSortCol = 'name';
+    var attrSortAsc = true;
+
+    function getFilteredFeatureData() {
+      return featureDataList.filter(function (d) {
+        return activeTypeFilters[d.type] !== false;
+      });
+    }
+
+    function buildAttrTable() {
+      var data = getFilteredFeatureData();
+
+      // Sort data
+      data.sort(function (a, b) {
+        var va, vb;
+        if (attrSortCol === 'length') { va = a.lengthM; vb = b.lengthM; }
+        else if (attrSortCol === 'osm_id') { va = String(a.osmId); vb = String(b.osmId); }
+        else { va = a[attrSortCol]; vb = b[attrSortCol]; }
+        var cmp;
+        if (typeof va === 'number') {
+          cmp = va - vb;
+        } else {
+          cmp = String(va).localeCompare(String(vb));
+        }
+        return attrSortAsc ? cmp : -cmp;
+      });
+
+      var tbody = document.getElementById('attrTableTbody');
+      var html = '';
+      data.forEach(function (d, i) {
+        var tc = ['canal','river','stream'].indexOf(d.type) >= 0 ? d.type : 'stream';
+        html += '<tr data-idx="' + i + '" title="Click to zoom">' +
+          '<td>' + d.name + '</td>' +
+          '<td><span class="at-dot ' + tc + '"></span>' + d.type + '</td>' +
+          '<td>' + d.lengthKm + '</td>' +
+          '<td>' + d.osmId + '</td>' +
+          '</tr>';
+      });
+      tbody.innerHTML = html;
+
+      // Update count
+      document.getElementById('attrCount').textContent = data.length + ' features';
+
+      // Row click → zoom to feature
+      tbody.querySelectorAll('tr').forEach(function (tr) {
+        tr.addEventListener('click', function () {
+          var idx = parseInt(this.dataset.idx);
+          var feat = data[idx];
+          if (feat && feat.feature) {
+            zoomToFeature(feat.feature.geometry.coordinates, feat.feature.geometry.type);
+            // Flash highlight the selected feature
+            flashHighlightLayer(feat.feature);
+            // Open popup on the matching layer
+            if (waterwaysLayer) {
+              waterwaysLayer.eachLayer(function (layer) {
+                if (layer.feature === feat.feature) {
+                  setTimeout(function () { layer.openPopup(); }, 600);
+                }
+              });
+            }
+          }
+        });
+      });
+
+      // Update sort header indicators
+      document.querySelectorAll('#attrTableBody thead th').forEach(function (th) {
+        var col = th.dataset.sort;
+        var arrow = th.querySelector('.sa');
+        if (col === attrSortCol) {
+          th.classList.add('sorted');
+          arrow.textContent = attrSortAsc ? '\u25B2' : '\u25BC';
+        } else {
+          th.classList.remove('sorted');
+          arrow.textContent = '';
+        }
+      });
+    }
+
+    // Sort handler on table headers
+    document.querySelectorAll('#attrTableBody thead th').forEach(function (th) {
+      th.addEventListener('click', function () {
+        var col = this.dataset.sort;
+        if (col === attrSortCol) {
+          attrSortAsc = !attrSortAsc;
+        } else {
+          attrSortCol = col;
+          attrSortAsc = true;
+        }
+        buildAttrTable();
+      });
+    });
+
+
+
+    // ============================================================
+    //  EXPORT TOOLS
+    // ============================================================
+    function downloadBlob(blob, filename) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('exportGeoJSONBtn').addEventListener('click', function () {
+      var data = getFilteredFeatureData();
+      var geojson = {
+        type: 'FeatureCollection',
+        features: data.map(function (d) { return d.feature; })
+      };
+      var blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, 'ghent_waterways_export.geojson');
+      showToast('\uD83D\uDCE5 Exported ' + data.length + ' features as GeoJSON', 'success');
+    });
+
+    document.getElementById('exportCSVBtn').addEventListener('click', function () {
+      var data = getFilteredFeatureData();
+      var csv = 'Name,Type,Length_km,OSM_ID\n';
+      data.forEach(function (d) {
+        csv += '"' + d.name.replace(/"/g, '""') + '","' + d.type + '",' + d.lengthKm + ',' + d.osmId + '\n';
+      });
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, 'ghent_waterways_export.csv');
+      showToast('\uD83D\uDCCA Exported ' + data.length + ' features as CSV', 'success');
+    });
+
+    // ============================================================
+    //  PRINT MAP
+    // ============================================================
+    document.getElementById('printMapBtn').addEventListener('click', function () {
+      showToast('\uD83D\uDDA8\uFE0F Opening print dialog\u2026', 'info');
+      setTimeout(function () { window.print(); }, 300);
+    });
+
+    // ============================================================
+    //  ANIMATED COUNTER (Odometer Effect)
+    // ============================================================
+    function animateCounter(element, target, duration, decimals, suffix) {
+      if (!element) return;
+      var start = 0;
+      var startTime = null;
+      element.classList.add('counting');
+      function step(timestamp) {
+        if (!startTime) startTime = timestamp;
+        var elapsed = timestamp - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        // ease-out cubic
+        var eased = 1 - Math.pow(1 - progress, 3);
+        var current = start + (target - start) * eased;
+        if (decimals > 0) {
+          element.textContent = current.toFixed(decimals) + (suffix || '');
+        } else {
+          element.textContent = Math.round(current) + (suffix || '');
+        }
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          element.classList.remove('counting');
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    // ============================================================
+    //  WATER RIPPLE CLICK EFFECT
+    // ============================================================
+    (function() {
+      var rippleContainer = document.getElementById('rippleContainer');
+      if (!rippleContainer) return;
+
+      map.on('click', function(e) {
+        if (measureMode) return;
+        var point = map.latLngToContainerPoint(e.latlng);
+        createRipple(point.x, point.y);
+      });
+
+      function createRipple(x, y) {
+        var rings = [];
+        for (var i = 1; i <= 3; i++) {
+          var ring = document.createElement('div');
+          ring.className = 'ripple-ring r' + i;
+          ring.style.left = x + 'px';
+          ring.style.top = y + 'px';
+          rippleContainer.appendChild(ring);
+          rings.push(ring);
+        }
+        setTimeout(function() {
+          rings.forEach(function(r) {
+            if (r.parentNode) r.parentNode.removeChild(r);
+          });
+        }, 1600);
+      }
+    })();
+
+    // ============================================================
+    //  PARTICLE FLOW SYSTEM (Canvas-Based)
+    // ============================================================
+    var particleCanvas, particleCtx;
+    var particleAnimId = null;
+    var particlesActive = false;
+    var waterParticles = [];
+
+    function initParticleCanvas() {
+      particleCanvas = document.createElement('canvas');
+      particleCanvas.id = 'particleCanvas';
+      map.getContainer().appendChild(particleCanvas);
+      particleCtx = particleCanvas.getContext('2d');
+      resizeParticleCanvas();
+      map.on('move zoom resize viewreset', resizeParticleCanvas);
+      window.addEventListener('resize', resizeParticleCanvas);
+    }
+
+    function resizeParticleCanvas() {
+      if (!particleCanvas) return;
+      var container = map.getContainer();
+      particleCanvas.width = container.clientWidth;
+      particleCanvas.height = container.clientHeight;
+    }
+
+    function buildParticles() {
+      waterParticles = [];
+      if (!geojsonData) return;
+      var majors = geojsonData.features.filter(function(f) {
+        return f.properties.waterway === 'canal' || f.properties.waterway === 'river';
+      });
+      majors.forEach(function(f) {
+        var coords;
+        if (f.geometry.type === 'LineString') {
+          coords = f.geometry.coordinates;
+        } else if (f.geometry.type === 'MultiLineString') {
+          coords = f.geometry.coordinates.reduce(function(a, b) { return a.length > b.length ? a : b; });
+        }
+        if (!coords || coords.length < 3) return;
+        var numP = Math.min(3, Math.max(1, Math.floor(coords.length / 15)));
+        for (var i = 0; i < numP; i++) {
+          waterParticles.push({
+            coords: coords,
+            seg: Math.floor(Math.random() * (coords.length - 1)),
+            t: Math.random(),
+            speed: 0.008 + Math.random() * 0.012,
+            size: 2 + Math.random() * 2.5,
+            hue: 190 + Math.random() * 30
+          });
+        }
+      });
+    }
+
+    function animateParticles() {
+      if (!particlesActive || !particleCtx) return;
+      particleCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+
+      waterParticles.forEach(function(p) {
+        p.t += p.speed;
+        if (p.t >= 1) {
+          p.t -= 1;
+          p.seg++;
+          if (p.seg >= p.coords.length - 1) p.seg = 0;
+        }
+        var c1 = p.coords[p.seg];
+        var c2 = p.coords[Math.min(p.seg + 1, p.coords.length - 1)];
+        var lng = c1[0] + (c2[0] - c1[0]) * p.t;
+        var lat = c1[1] + (c2[1] - c1[1]) * p.t;
+        var px = map.latLngToContainerPoint([lat, lng]);
+
+        // Outer glow
+        var grad = particleCtx.createRadialGradient(px.x, px.y, 0, px.x, px.y, p.size * 4);
+        grad.addColorStop(0, 'hsla(' + p.hue + ', 100%, 85%, 0.9)');
+        grad.addColorStop(0.3, 'hsla(' + p.hue + ', 90%, 65%, 0.4)');
+        grad.addColorStop(1, 'hsla(' + p.hue + ', 80%, 50%, 0)');
+        particleCtx.beginPath();
+        particleCtx.fillStyle = grad;
+        particleCtx.arc(px.x, px.y, p.size * 4, 0, Math.PI * 2);
+        particleCtx.fill();
+
+        // Inner bright core
+        particleCtx.beginPath();
+        particleCtx.fillStyle = 'hsla(' + p.hue + ', 100%, 92%, 0.95)';
+        particleCtx.arc(px.x, px.y, p.size * 0.7, 0, Math.PI * 2);
+        particleCtx.fill();
+      });
+
+      particleAnimId = requestAnimationFrame(animateParticles);
+    }
+
+    function startParticleFlow() {
+      if (particlesActive) return;
+      particlesActive = true;
+      if (!particleCanvas) initParticleCanvas();
+      buildParticles();
+      particleCanvas.style.display = 'block';
+      particleAnimId = requestAnimationFrame(animateParticles);
+    }
+
+    function stopParticleFlow() {
+      particlesActive = false;
+      if (particleAnimId) { cancelAnimationFrame(particleAnimId); particleAnimId = null; }
+      if (particleCtx) particleCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+      if (particleCanvas) particleCanvas.style.display = 'none';
+    }
+
+    // Link particle system to flow toggle
+    document.getElementById('flowToggle').addEventListener('change', function() {
+      if (this.checked) {
+        startParticleFlow();
+      } else {
+        stopParticleFlow();
+      }
+    });
+
+
+
+  </script>
+</body>
+</html>
